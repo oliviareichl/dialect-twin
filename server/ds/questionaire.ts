@@ -111,9 +111,8 @@ export async function nextQuestion(user: Answer[]) {
 
 	// nothing if empty
 	if (!dataset[filename]?.length) return {};
-
 	if (user.length > 0) {
-		const lastAnswer = user[length - 1];
+		const lastAnswer = user[user.length - 1];
 		if (lastAnswer) {
 			cleaned_user_answer = await cleanFunction(lastAnswer.fb, lastAnswer.id, lastAnswer.text);
 		}
@@ -148,5 +147,9 @@ async function cleanFunction(file: number, id: number, answer: string): Promise<
 		],
 	});
 
-	return data["choices"][0]["message"]["content"];
+	if (data.code == 200) {
+		return (await data.json())["choices"][0]["message"]["content"];
+	}
+
+	return "";
 }
