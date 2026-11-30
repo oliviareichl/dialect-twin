@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Lenis from "lenis";
 
-import { Question } from "~/server/model/questionaire";
+import type { Question } from "~/server/model/questionaire";
 
 const t = useTranslations();
 
