@@ -4,125 +4,9 @@ import type Lenis from "lenis";
 import ResultTubesCanvas from "@/components/result-tubes-canvas.vue";
 import type { QuizResultResponse, StopReason, TwinDTO } from "~/server/model/questionaire";
 
-/** Toggle to `false` to display live `props.result` data instead of the hardcoded demo profile. */
-const USE_HARDCODED_DEMO_DATA = true;
-
-const DEMO_PRIMARY_TWIN: TwinDTO = {
-	anonCode: "FB2-6b6ac61717c5",
-	probability: 0.9829889000061243,
-	bundesland: "Vorarlberg",
-	ort: "Lustenau",
-	dialectName: "Vorarlbergerisch",
-	birthDecade: "2000er",
-	answeredCount: 26,
-	sharedAnswersCount: 3,
-	comparableAnswersCount: 4,
-	signatureWords: [
-		{
-			questionId: "FB2:Fr9",
-			variable: "HAUBE/MÜTZE/KAPPE 2",
-			word: "Kappa",
-			lift: 9.209,
-			regionalCount: 108,
-		},
-		{
-			questionId: "FB2:Fr13",
-			variable: "SESSEL/STUHL",
-			word: "Stuahl",
-			lift: 5.389,
-			regionalCount: 122,
-		},
-		{
-			questionId: "FB2:Fr39",
-			variable: "ASCHENBECHER",
-			word: "Aschabecher",
-			lift: 10.918,
-			regionalCount: 80,
-		},
-		{
-			questionId: "FB2:Fr10",
-			variable: "MISTKÜBEL/MÜLLEIMER/-AMPER",
-			word: "Müllkübel",
-			lift: 9.442,
-			regionalCount: 77,
-		},
-	],
-};
-
-const DEMO_RUNNER_UP_TWINS: TwinDTO[] = [
-	{
-		anonCode: "FB2-3b5ce17c6efd",
-		probability: 0.007216453825428227,
-		bundesland: "Steiermark",
-		ort: "Graz",
-		dialectName: "Dialekt",
-		birthDecade: "1980er",
-		answeredCount: 21,
-		sharedAnswersCount: 1,
-		comparableAnswersCount: 2,
-		signatureWords: [
-			{
-				questionId: "FB2:Fr12",
-				variable: "LUTSCH(K)ER/SCHLECKER",
-				word: "Lutscha",
-				lift: 1.957,
-				regionalCount: 79,
-			},
-			{
-				questionId: "FB2:Fr18",
-				variable: "(-)WALKER/(-)HOLZ",
-				word: "Nudlwolga",
-				lift: 2.759,
-				regionalCount: 50,
-			},
-			{
-				questionId: "FB2:Fr32",
-				variable: "(APFEL-)SPALTE",
-				word: "Opflspoltn",
-				lift: 2.776,
-				regionalCount: 20,
-			},
-		],
-	},
-	{
-		anonCode: "FB2-058d7ce562f2",
-		probability: 0.0006530670464102355,
-		bundesland: "Oberösterreich",
-		ort: "Sierning",
-		dialectName: "oberösterreichischer Dialekt",
-		birthDecade: "2000er",
-		answeredCount: 20,
-		sharedAnswersCount: 1,
-		comparableAnswersCount: 1,
-		signatureWords: [
-			{
-				questionId: "FB2:Fr2",
-				variable: "SCHNULLER/ZUTZ/SUTZ",
-				word: "Foppa",
-				lift: 5.278,
-				regionalCount: 72,
-			},
-			{
-				questionId: "FB2:Fr12",
-				variable: "LUTSCH(K)ER/SCHLECKER",
-				word: "Schlecker",
-				lift: 1.519,
-				regionalCount: 121,
-			},
-		],
-	},
-];
-
-const props = withDefaults(
-	defineProps<{
-		result?: QuizResultResponse | null;
-		useDemoData?: boolean;
-	}>(),
-	{
-		result: null,
-		useDemoData: USE_HARDCODED_DEMO_DATA,
-	},
-);
+const props = defineProps<{
+	result: QuizResultResponse;
+}>();
 
 const emit = defineEmits<{
 	restart: [];
@@ -131,22 +15,21 @@ const emit = defineEmits<{
 const { $lenis } = useNuxtApp();
 
 const primaryTwin = computed<TwinDTO | null>(() => {
-	if (props.useDemoData || !props.result?.twins.length) {
-		return DEMO_PRIMARY_TWIN;
-	}
+	if (props.result.insufficientData) return null;
 	return props.result.twins[0] ?? null;
 });
 
 const runnerUpTwins = computed<TwinDTO[]>(() => {
-	if (props.useDemoData || !props.result?.twins.length) {
-		return DEMO_RUNNER_UP_TWINS;
-	}
+	if (props.result.insufficientData) return [];
 	return props.result.twins.slice(1);
 });
 
+const hasDistinctOrt = computed(() => {
+	const twin = primaryTwin.value;
+	return Boolean(twin?.ort && twin.ort !== twin.bundesland);
+});
+
 const stopReasonLabel = computed(() => {
-	const reason: StopReason =
-		props.useDemoData || !props.result ? "twin_converged" : props.result.stopReason;
 	const map: Record<StopReason, string> = {
 		max_steps: "Alle 10 Fragen beantwortet",
 		no_more_questions: "Alle verfügbaren Fragen beantwortet",
@@ -155,7 +38,7 @@ const stopReasonLabel = computed(() => {
 		region_converged: "Region eindeutig eingegrenzt",
 		insufficient_signal: "Zu wenige eindeutige Dialekt-Antworten erkannt",
 	};
-	return map[reason];
+	return map[props.result.stopReason];
 });
 
 const signatureWords = computed(() => primaryTwin.value?.signatureWords ?? []);
@@ -441,6 +324,13 @@ onMounted(() => {
 	startIntroSequence();
 });
 
+watch(
+	() => props.result,
+	() => {
+		startIntroSequence();
+	},
+);
+
 onBeforeUnmount(() => {
 	clearScheduledTimers();
 	unsubscribeLenis?.();
@@ -601,9 +491,15 @@ onBeforeUnmount(() => {
 						<p
 							class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2rem,5vw,4.4rem)] font-normal italic leading-[0.95] tracking-[-0.03em] text-[#252923]/85"
 						>
-							{{ primaryTwin.bundesland }}
-							<span v-if="primaryTwin.dialectName" class="not-italic text-[#8470ff]"> · </span>
+							<template v-if="hasDistinctOrt">{{ primaryTwin.bundesland }}</template>
+							<span
+								v-if="hasDistinctOrt && primaryTwin.dialectName"
+								class="not-italic text-[#8470ff]"
+							>
+								·
+							</span>
 							<span v-if="primaryTwin.dialectName">{{ primaryTwin.dialectName }}</span>
+							<span v-else-if="!hasDistinctOrt">Österreichischer Dialekt</span>
 						</p>
 
 						<!-- Key Twin Facts Overview Strip -->
@@ -617,7 +513,7 @@ onBeforeUnmount(() => {
 								<p
 									class="mt-2 font-['Bodoni_Moda',serif] text-3xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-4xl"
 								>
-									{{ Math.round(displayedProbability) }}%
+									{{ formatPercent(displayedProbability / 100) }}
 								</p>
 								<div class="mt-3 h-1 w-full overflow-hidden bg-[#252923]/15">
 									<div
@@ -722,10 +618,14 @@ onBeforeUnmount(() => {
 							>
 								Deine Antworten passen am stärksten zu einer Sprecherin bzw. einem Sprecher aus
 								<strong>{{ primaryTwin.ort ?? primaryTwin.bundesland }}</strong>
-								({{ primaryTwin.bundesland }}) aus den
-								<strong>{{ primaryTwin.birthDecade ?? "aktuellen" }}</strong>
-								Jahren mit der Selbstbezeichnung
-								<em>„{{ primaryTwin.dialectName ?? "Dialekt" }}“</em>.
+								<template v-if="hasDistinctOrt"> ({{ primaryTwin.bundesland }})</template>
+								<template v-if="primaryTwin.birthDecade">
+									aus den <strong>{{ primaryTwin.birthDecade }}</strong> Jahren
+								</template>
+								<template v-if="primaryTwin.dialectName">
+									mit der Selbstbezeichnung <em>„{{ primaryTwin.dialectName }}“</em>
+								</template>
+								.
 							</p>
 						</div>
 
@@ -1086,8 +986,11 @@ onBeforeUnmount(() => {
 						<h2
 							class="mt-4 font-['Bodoni_Moda',serif] text-[clamp(2.6rem,7vw,5.5rem)] font-extrabold leading-[0.88] tracking-[-0.065em]"
 						>
-							{{ primaryTwin.ort ?? primaryTwin.bundesland }},
-							<span class="font-normal italic">{{ primaryTwin.bundesland }}</span>
+							<template v-if="hasDistinctOrt">
+								{{ primaryTwin.ort }},
+								<span class="font-normal italic">{{ primaryTwin.bundesland }}</span>
+							</template>
+							<template v-else>{{ primaryTwin.bundesland }}</template>
 						</h2>
 						<p
 							class="mx-auto mt-5 max-w-lg font-['Cormorant_Garamond',serif] text-xl leading-relaxed text-[#252923]/80 sm:text-2xl"
@@ -1128,6 +1031,42 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 			</template>
+
+			<!-- Fallback when insufficient dialect signal was detected -->
+			<section
+				v-else
+				class="relative flex min-h-svh w-full flex-col items-center justify-center px-5 py-16 text-center sm:px-10"
+			>
+				<div
+					class="mx-auto max-w-2xl border border-[#252923]/25 bg-[#E5E7E7]/80 px-8 py-12 backdrop-blur-md sm:px-14 sm:py-16"
+				>
+					<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
+						ERGEBNIS / HINWEIS
+					</p>
+					<h2
+						class="mt-4 font-['Cormorant_Garamond',serif] text-[clamp(2.4rem,6vw,4.5rem)] font-normal leading-[0.95] tracking-[-0.04em]"
+					>
+						Noch kein eindeutiger
+						<span class="font-['Bodoni_Moda',serif] font-bold italic">Zwilling</span>
+					</h2>
+					<p class="mt-5 font-serif text-sm leading-relaxed text-[#252923]/80 sm:text-base">
+						{{ stopReasonLabel }}. Es wurden {{ props.result.recognizedCount }} von
+						{{ props.result.stepsTaken }} Antworten im Dialekt-Korpus erkannt.
+					</p>
+					<div class="mt-8">
+						<button
+							type="button"
+							class="group border border-[#252923] bg-[#252923] px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] sm:text-sm"
+							@click="emit('restart')"
+						>
+							<span class="flex items-center gap-4">
+								NOCHMAL VERSUCHEN
+								<span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
+							</span>
+						</button>
+					</div>
+				</div>
+			</section>
 		</div>
 	</div>
 </template>

@@ -99,9 +99,11 @@ async function handleRestart() {
 	await startSession(preferredForm.value);
 	await nextTick();
 	if (questionSection.value) {
+		$lenis.resize();
 		$lenis.start();
 		$lenis.scrollTo(questionSection.value, {
 			duration: 1.0,
+			force: true,
 			onComplete: () => {
 				$lenis.stop();
 			},
