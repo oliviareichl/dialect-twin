@@ -7,4 +7,5 @@ export type Question = {
 	code: string;
 	image: string;
 	text: string;
+	variable: string;
 };

@@ -55,16 +55,33 @@ export function getDataset(): Promise<Dataset> {
 	return initDataset();
 }
 
+type LapisPhen = {
+	stimulus_media: string;
+	id: number;
+	phenomenon_name: string;
+};
+
 // TODO map zielvariable to actual image file in cloude
-function getImage(zielvariable?: string): string {
-	return zielvariable ?? "";
+async function getImage(file: number, id: number): Promise<string> {
+	const data = (await (
+		await fetch(
+			`https://lapis-backend.lapis-online.at/questions/phen/${(file == 1 ? 0 : 92) + id}`,
+			{
+				method: "GET",
+				headers: { Accept: "application/json" },
+			},
+		)
+	).json()) as LapisPhen;
+
+	return data["stimulus_media"];
 }
 
-function formatRow(file: number, row: Row): Question {
+async function formatRow(file: number, row: Row): Promise<Question> {
 	return {
 		fb: file,
 		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"] ?? "",
-		image: getImage(row["Zielvariable"]),
+		image: await getImage(file, Number.parseInt(row["Fragecode"] ?? "")),
+		variable: row["Zielvariable"] ?? "",
 		text: row["Stimulus_Text"] ?? "",
 	};
 }
