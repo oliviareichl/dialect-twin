@@ -60,10 +60,13 @@ watch(
 	() => result.value,
 	async (nextResult) => {
 		if (nextResult) {
-			$lenis.start();
 			await nextTick();
 			if (resultSection.value) {
-				$lenis.scrollTo(resultSection.value, { duration: 1.0 });
+				$lenis.resize();
+				$lenis.scrollTo(resultSection.value, {
+					duration: 1.0,
+					force: true,
+				});
 			}
 		}
 	},

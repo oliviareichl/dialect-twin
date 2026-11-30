@@ -417,11 +417,11 @@ function generateDataSpots(model: THREE.Group, count = 6) {
 	} | null {
 		const mesh = meshes[Math.floor(Math.random() * meshes.length)];
 
-		const geometry = mesh.geometry;
+		const geometry = mesh!.geometry;
 		const positions = geometry.attributes.position;
 		const index = geometry.index;
 
-		const triangleCount = index ? index.count / 3 : positions.count / 3;
+		const triangleCount = index ? index.count / 3 : positions!.count / 3;
 
 		if (triangleCount === 0) return null;
 
@@ -433,11 +433,11 @@ function generateDataSpots(model: THREE.Group, count = 6) {
 
 		const ic = index ? index.getX(triangle * 3 + 2) : triangle * 3 + 2;
 
-		const a = new THREE.Vector3().fromBufferAttribute(positions, ia);
+		const a = new THREE.Vector3().fromBufferAttribute(positions!, ia);
 
-		const b = new THREE.Vector3().fromBufferAttribute(positions, ib);
+		const b = new THREE.Vector3().fromBufferAttribute(positions!, ib);
 
-		const c = new THREE.Vector3().fromBufferAttribute(positions, ic);
+		const c = new THREE.Vector3().fromBufferAttribute(positions!, ic);
 
 		let u = Math.random();
 		let v = Math.random();
@@ -453,9 +453,9 @@ function generateDataSpots(model: THREE.Group, count = 6) {
 			.add(b.clone().multiplyScalar(u))
 			.add(c.clone().multiplyScalar(v));
 
-		mesh.updateWorldMatrix(true, false);
+		mesh!.updateWorldMatrix(true, false);
 
-		const worldPoint = mesh.localToWorld(localPoint.clone());
+		const worldPoint = mesh!.localToWorld(localPoint.clone());
 
 		const modelPoint = model.worldToLocal(worldPoint.clone());
 
@@ -464,7 +464,7 @@ function generateDataSpots(model: THREE.Group, count = 6) {
 			.cross(new THREE.Vector3().subVectors(c, a))
 			.normalize();
 
-		const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+		const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh!.matrixWorld);
 
 		normal.applyMatrix3(normalMatrix).normalize();
 
