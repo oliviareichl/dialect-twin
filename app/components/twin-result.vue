@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type Lenis from "lenis";
 
+import AustriaPinMap from "@/components/austria-pin-map.vue";
 import ResultTubesCanvas from "@/components/result-tubes-canvas.vue";
+import { type GeoCoordinates, getRandomAustriaCoordinates } from "@/lib/austria-geo";
 import type { QuizResultResponse, StopReason, TwinDTO } from "~/server/model/questionaire";
 
 const props = defineProps<{
@@ -28,6 +30,9 @@ const hasDistinctOrt = computed(() => {
 	const twin = primaryTwin.value;
 	return Boolean(twin?.ort && twin.ort !== twin.bundesland);
 });
+
+// Temporary mock coordinates in Austria until the quiz API provides real lat/lng values
+const twinCoordinates = ref<GeoCoordinates>(getRandomAustriaCoordinates());
 
 const stopReasonLabel = computed(() => {
 	const map: Record<StopReason, string> = {
@@ -327,6 +332,7 @@ onMounted(() => {
 watch(
 	() => props.result,
 	() => {
+		twinCoordinates.value = getRandomAustriaCoordinates();
 		startIntroSequence();
 	},
 );
@@ -570,6 +576,19 @@ onBeforeUnmount(() => {
 									{{ signatureWords.length }} typische Kennwörter
 								</p>
 							</div>
+						</div>
+
+						<!-- 3D Austria GLB Map with Pulsing Three.js Waveform Pin -->
+						<div class="mt-4 w-full max-w-5xl">
+							<ClientOnly>
+								<AustriaPinMap
+									:lat="twinCoordinates.lat"
+									:lng="twinCoordinates.lng"
+									:label="primaryTwin.ort ?? primaryTwin.bundesland"
+									:sublabel="hasDistinctOrt ? primaryTwin.bundesland : undefined"
+									is-mock
+								/>
+							</ClientOnly>
 						</div>
 					</div>
 
