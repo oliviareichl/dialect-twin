@@ -136,6 +136,7 @@ async function cleanFunction(file: number, id: number, answer: string): Promise<
 	const question = question_row["Stimulus_Text"];
 	const data = await dhinfraChatCompletion({
 		model: "deepseek-v4.1-flash",
+		reasoning_effort: "none",
 		messages: [
 			{
 				role: "user",
@@ -147,8 +148,10 @@ async function cleanFunction(file: number, id: number, answer: string): Promise<
 		],
 	});
 
-	if (data.code == 200) {
-		return (await data.json())["choices"][0]["message"]["content"];
+	if (data.status == 200) {
+		const json = await data.json();
+		console.log(json);
+		return json["choices"][0]["message"]["content"];
 	}
 
 	return "";
