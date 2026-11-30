@@ -1,0 +1,51 @@
+{
+	"css.validate": false,
+	"debug.toolBarLocation": "docked",
+	"editor.codeActionsOnSave": {
+		"source.fixAll.oxc": "explicit",
+		"source.fixAll.stylelint": "explicit"
+	},
+	"editor.defaultFormatter": "oxc.oxc-vscode",
+	"editor.formatOnSave": true,
+	"editor.inlayHints.enabled": "offUnlessPressed",
+	"editor.linkedEditing": true,
+	"editor.quickSuggestions": {
+		"strings": true
+	},
+	"editor.rulers": [100],
+	"editor.stickyScroll.enabled": true,
+	"eslint.enable": false,
+	"files.associations": {
+		"*.css": "tailwindcss"
+	},
+	"files.eol": "\n",
+	"html.autoCreateQuotes": false,
+	"js/ts.inlayHints.parameterNames.enabled": "all",
+	"js/ts.preferences.autoImportFileExcludePatterns": ["lucide-vue-next"],
+	"js/ts.preferences.importModuleSpecifier": "non-relative",
+	"js/ts.preferences.preferTypeOnlyAutoImports": true,
+	"js/ts.tsdk.path": "./node_modules/typescript/lib",
+	"js/ts.tsdk.promptToUseWorkspaceVersion": true,
+	"less.validate": false,
+	"oxc.enable.oxfmt": true,
+	"oxc.enable.oxlint": true,
+	"oxc.requireConfig": true,
+	"oxc.typeAware": true,
+	"oxc.unusedDisableDirectives": "deny",
+	"prettier.enable": false,
+	"scss.validate": false,
+	"stylelint.enable": true,
+	"stylelint.snippet": ["css", "postcss", "tailwindcss", "vue"],
+	"stylelint.validate": ["css", "postcss", "tailwindcss", "vue"],
+	"tailwindCSS.validate": true,
+	"terminal.integrated.enablePersistentSessions": false,
+	"workbench.editor.labelFormat": "medium",
+	"workbench.tree.enableStickyScroll": true,
+	"x18n.annotations": false,
+	"[markdown]": {
+		"editor.wordWrap": "on"
+	},
+	"[mdc]": {
+		"editor.wordWrap": "on"
+	}
+}

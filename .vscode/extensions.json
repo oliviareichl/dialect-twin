@@ -1,0 +1,13 @@
+{
+	"recommendations": [
+		"antfu.x18n",
+		"bradlc.vscode-tailwindcss",
+		"editorconfig.editorconfig",
+		"mikestead.dotenv",
+		"ms-playwright.playwright",
+		"nuxt.mdc",
+		"oxc.oxc-vscode",
+		"stylelint.vscode-stylelint",
+		"vue.volar"
+	]
+}

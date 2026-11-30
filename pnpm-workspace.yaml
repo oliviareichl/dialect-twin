@@ -1,0 +1,16 @@
+allowBuilds:
+  esbuild: true
+  lefthook: true
+
+autoDedupe: true
+
+engineStrict: true
+
+lockfile:
+  includeResolutionSettings: true
+
+minimumReleaseAge: 1440
+
+saveTypes: true
+
+shellEmulator: true
