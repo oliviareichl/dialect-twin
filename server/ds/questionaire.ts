@@ -1,176 +1,392 @@
-import { access, readdir, readFile } from "node:fs/promises";
-import { basename, extname, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 
-import { parse } from "csv-parse/sync";
-
-import { dhinfraChatCompletion } from "~/server/ds/dhinfra";
-
-import type { Question, Answer, Result } from "../model/questionaire";
+import type {
+	AnswerComparisonItem,
+	FormId,
+	LastAnswerFeedback,
+	NextQuizRequest,
+	QuizHistoryEntry,
+	QuizResponse,
+	RegionScoreItem,
+	TwinDTO,
+} from "../model/questionaire.ts";
+import {
+	type BundleParticipantsFile,
+	type BundleQuestion,
+	type LoadedFormBundle,
+	MAX_STEPS,
+	precomputeRowEntropies,
+	replaySession,
+} from "../quiz/engine.ts";
+import { NA_CODE, normalizeDialect } from "../quiz/matcher.ts";
+import { dhinfraChatCompletion, isDhinfraConfigured } from "./dhinfra.ts";
 
 export type Row = Record<string, string>;
 export type Dataset = Record<string, Row[]>;
 
-// TODO configuration
-function getDataDir() {
-	return resolve(join(process.cwd(), "data"));
+interface FileRef {
+	path: string;
+	sha256: string;
 }
 
-let loadPromise: Promise<Dataset> | null = null;
+interface FormManifest {
+	form: FormId;
+	nQuestions: number;
+	nParticipants: number;
+	tau: number;
+	delta: number;
+	files: {
+		questions: FileRef;
+		participants: FileRef;
+		answers: FileRef;
+	};
+}
 
-// singleton init
-export function initDataset(): Promise<Dataset> {
+interface BundleManifest {
+	schemaVersion: number;
+	version: string;
+	generatedAt: string;
+	maxSteps: number;
+	forms: Partial<Record<FormId, FormManifest>>;
+}
+
+export interface LoadedQuizBundle {
+	version: string;
+	maxSteps: number;
+	generatedAt: string;
+	forms: Record<FormId, LoadedFormBundle>;
+}
+
+export class StaleBundleVersionError extends Error {
+	readonly currentVersion: string;
+	constructor(expected: string, actual: string) {
+		super(`Bundle version mismatch: client=${actual}, server=${expected}`);
+		this.name = "StaleBundleVersionError";
+		this.currentVersion = expected;
+	}
+}
+
+export class BundleUnavailableError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "BundleUnavailableError";
+	}
+}
+
+function getBundleDir(): string {
+	return process.env.DIALECT_TWIN_BUNDLE_DIR
+		? resolve(process.env.DIALECT_TWIN_BUNDLE_DIR)
+		: resolve(join(process.cwd(), "data", "bundle"));
+}
+
+function sha256Hex(buf: Uint8Array): string {
+	return createHash("sha256").update(buf).digest("hex");
+}
+
+let loadPromise: Promise<LoadedQuizBundle> | null = null;
+
+export function initDataset(): Promise<LoadedQuizBundle> {
 	if (!loadPromise) {
-		loadPromise = loadAll().catch((err) => {
+		loadPromise = loadBundle().catch((err) => {
+			loadPromise = null;
 			throw err;
 		});
 	}
 	return loadPromise;
 }
 
-// do the work, load and parse data set form CSV
-async function loadAll(): Promise<Dataset> {
-	const dir = getDataDir();
-	const files = (await readdir(dir)).filter((f) => extname(f).toLowerCase() === ".csv");
-	const dataset: Dataset = {};
-
-	await Promise.all(
-		files.map(async (file) => {
-			const content = await readFile(join(dir, file), "utf8");
-			const rows: Row[] = parse(content, {
-				columns: true,
-				skip_empty_lines: true,
-				trim: true,
-				bom: true,
-				delimiter: ",",
-			});
-			dataset[basename(file, extname(file))] = rows;
-			console.log(`[dataset] ${file}: ${rows.length} rows`);
-		}),
-	);
-
-	console.log(`[dataset] ${files.length} dataset files ${dir} loaded`);
-	return dataset;
-}
-
-function getFilename(file: number): string {
-	return `export - Fragecodes_Variablen_FB${file}`;
-}
-
-// dataset factory
-export function getDataset(): Promise<Dataset> {
+export function getLoadedBundle(): Promise<LoadedQuizBundle> {
 	return initDataset();
 }
 
-function getStimuliDir() {
-	return resolve(join(process.cwd(), "public", "stimuli"));
+async function readVerifiedFile(bundleDir: string, ref: FileRef): Promise<Buffer> {
+	const fullPath = join(bundleDir, ref.path);
+	const raw = await readFile(fullPath);
+	const actualSha = sha256Hex(raw);
+	if (actualSha !== ref.sha256) {
+		throw new Error(`Checksum mismatch for ${ref.path}: expected ${ref.sha256}, got ${actualSha}`);
+	}
+	return raw;
 }
 
-const STIMULI_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
+async function loadForm(bundleDir: string, fm: FormManifest): Promise<LoadedFormBundle> {
+	const [qBuf, pBuf, u8Buf] = await Promise.all([
+		readVerifiedFile(bundleDir, fm.files.questions),
+		readVerifiedFile(bundleDir, fm.files.participants),
+		readVerifiedFile(bundleDir, fm.files.answers),
+	]);
 
-async function getImage(file: number, fragenummer: string): Promise<string> {
-	const name = fragenummer.trim();
-	if (!name || !/^[A-Za-z0-9_-]+$/.test(name)) return "";
+	const questions = JSON.parse(qBuf.toString("utf8")) as BundleQuestion[];
+	const participantsFile = JSON.parse(pBuf.toString("utf8")) as BundleParticipantsFile;
+	const answers = new Uint8Array(u8Buf.buffer, u8Buf.byteOffset, u8Buf.byteLength);
 
-	const stem = file === 2 ? `${name}_2` : name;
-	const stimuliDir = getStimuliDir();
-
-	for (const ext of STIMULI_EXTENSIONS) {
-		const filename = `${stem}${ext}`;
-		try {
-			await access(join(stimuliDir, filename));
-			return `/stimuli/${filename}`;
-		} catch {
-			// Try next extension.
-		}
+	if (questions.length !== fm.nQuestions) {
+		throw new Error(
+			`${fm.form}: question count mismatch (${questions.length} vs ${fm.nQuestions})`,
+		);
+	}
+	if (participantsFile.participants.length !== fm.nParticipants) {
+		throw new Error(
+			`${fm.form}: participant count mismatch (${participantsFile.participants.length} vs ${fm.nParticipants})`,
+		);
+	}
+	if (answers.length !== fm.nParticipants * fm.nQuestions) {
+		throw new Error(
+			`${fm.form}: answers.u8 byte length mismatch (${answers.length} vs ${fm.nParticipants * fm.nQuestions})`,
+		);
 	}
 
-	return "";
-}
+	const questionIndexById = new Map<string, number>();
+	const rowEntropies: Float64Array[] = [];
+	for (let i = 0; i < questions.length; i++) {
+		const q = questions[i]!;
+		questionIndexById.set(q.id, i);
+		rowEntropies.push(precomputeRowEntropies(q.C));
+	}
 
-async function formatRow(file: number, id: number, row: Row): Promise<Question> {
 	return {
-		type: "question",
-		fb: file,
-		id: id,
-		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"] ?? "",
-		image: await getImage(file, row["Fragenummer"] ?? ""),
-		variable: row["Zielvariable"] ?? "",
-		text: row["Stimulus_Text"] ?? "",
+		form: fm.form,
+		questions,
+		questionIndexById,
+		participants: participantsFile.participants,
+		regionPriors: participantsFile.regionPriors,
+		answers,
+		rowEntropies,
 	};
 }
 
-// TODO intelligent question selection
-// user: user supplied answers
-export async function nextQuestion(user: Answer[]): Promise<Question | Result | {}> {
-	// get dataset from loader
-	const dataset = await getDataset();
-	// Fragebogen 1 or Fragebogen 2
-	const file = 1;
-	const filename = getFilename(file);
+async function loadBundle(): Promise<LoadedQuizBundle> {
+	const bundleDir = getBundleDir();
+	const manifestRaw = await readFile(join(bundleDir, "manifest.json"), "utf8");
+	const manifest = JSON.parse(manifestRaw) as BundleManifest;
 
-	let cleaned_user_answer = null;
-
-	// nothing if empty
-	if (!dataset[filename]?.length) return {};
-	if (user.length > 0) {
-		const lastAnswer = user[user.length - 1];
-		if (lastAnswer) {
-			cleaned_user_answer = await cleanFunction(lastAnswer.fb, lastAnswer.id, lastAnswer.text);
-		}
+	if (!manifest.forms.FB1 || !manifest.forms.FB2) {
+		throw new Error("Bundle manifest must include both FB1 and FB2 forms");
 	}
 
 	// calculate dialect twin
 	// IF - dialect twin found return Result
+	const [fb1, fb2] = await Promise.all([
+		loadForm(bundleDir, manifest.forms.FB1),
+		loadForm(bundleDir, manifest.forms.FB2),
+	]);
 
-	// HACK: for debugging random selection
-	const id = Math.floor(Math.random() * dataset[filename]?.length);
-	const row = dataset[filename][id];
-	if (!row) return {};
-	let next_question = await formatRow(file, id, row);
-	if (cleaned_user_answer) next_question.last_answer_cleaned = cleaned_user_answer;
-	return next_question;
+
+	return {
+		version: manifest.version,
+		maxSteps: manifest.maxSteps || MAX_STEPS,
+		generatedAt: manifest.generatedAt,
+		forms: { FB1: fb1, FB2: fb2 },
+	};
 }
 
-async function cleanFunction(file: number, id: number, answer: string): Promise<string> {
-	const dataset = await getDataset();
-	const question_row = dataset[getFilename(file)]?.find((r) => {
-		return Number.parseInt(r["id"] ?? "") == id;
-	});
-	if (!question_row) return "";
-	const question = question_row["Stimulus_Text"];
-	const data = await dhinfraChatCompletion({
+function buildRegionList(
+	dist: Record<string, number>,
+	lift: Record<string, number>,
+): RegionScoreItem[] {
+	return Object.entries(dist)
+		.filter(([region, prob]) => region !== "Unbekannt" && prob > 0.0005)
+		.map(([bundesland, probability]) => ({
+			bundesland,
+			probability,
+			lift: lift[bundesland] ?? 1,
+		}))
+		.sort((a, b) => b.probability - a.probability);
+}
+
+async function maybeCleanWithLlm(
+	question: BundleQuestion,
+	rawAnswer: string,
+): Promise<{ cleaned: string; usedLlm: boolean }> {
+	const trimmed = rawAnswer.trim();
+	if (!trimmed || !isDhinfraConfigured()) {
+		return { cleaned: trimmed, usedLlm: false };
+	}
+
+	// Fast path: if already an exact dictionary hit, skip external LLM call
+	const norm = normalizeDialect(trimmed);
+	if (norm && Object.hasOwn(question.exactLookup, norm)) {
+		return { cleaned: trimmed, usedLlm: false };
+	}
+
+	// Invoke LLM cleanup on sentence-origin prompts or multi-word free-text phrases
+	const isMultiWord = trimmed.includes(" ");
+	if (!question.isSentencePrompt && !isMultiWord) {
+		return { cleaned: trimmed, usedLlm: false };
+	}
+
+	const llmResult = await dhinfraChatCompletion({
 		model: "deepseek-v4.1-flash",
-		reasoning_effort: "none",
+		temperature: 0,
+		max_tokens: 32,
 		messages: [
 			{
 				role: "user",
-				content: `Ich gebe dir eine Frag und eine Antwort. Extrahiere aus der Antwort das von der Frage beschriebene Nomen oder Verb in Infinitivform.
-				Falls es sich um Dialekt handelt, versuche Dialek beizubehalten.
-				Frage: "${question}";
-				Antwort: "${answer}"`,
+				content: `Ich gebe dir eine Frage und eine Antwort. Extrahiere aus der Antwort das von der Frage beschriebene Nomen oder Verb in Infinitivform.
+				Falls es sich um Dialekt handelt, versuche Dialekt beizubehalten.
+				Frage: "${question.rawText}";
+				Antwort: "${trimmed}"`,
 			},
 		],
 	});
 
-	if (data.status == 200) {
-		const json = await data.json();
-		console.log(json);
-		return json["choices"][0]["message"]["content"];
+	if (!llmResult) {
+		return { cleaned: trimmed, usedLlm: false };
 	}
 
-	return "";
+	const cleanedLine = llmResult
+		.split(/\r?\n/)[0]
+		?.replace(/^["'„“]+|["'„“.,!?;:]+$/g, "")
+		.trim();
+	if (!cleanedLine || cleanedLine.length > 80) {
+		return { cleaned: trimmed, usedLlm: false };
+	}
+
+	return { cleaned: cleanedLine, usedLlm: true };
 }
 
-export async function findTwin(_user: Answer[]): Promise<Result> {
-	const dataset = await getDataset();
-	const ds = dataset["export - LexAT-Datenbasis_FB1"];
-	if (!ds?.length) throw Error();
-	const row = ds[Math.floor(Math.random() * ds?.length)];
-	if (!row) throw Error();
+// Use
+export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
+	let bundle: LoadedQuizBundle;
+	try {
+		bundle = await getLoadedBundle();
+	} catch (err) {
+		throw new BundleUnavailableError(
+			err instanceof Error ? err.message : "Dialect quiz bundle is unavailable",
+		);
+	}
+
+	if (req.version && req.version !== bundle.version) {
+		throw new StaleBundleVersionError(bundle.version, req.version);
+	}
+
+	// Choose form: honor explicit request form, otherwise pick randomly between FB1 & FB2 at session start
+	const selectedForm: FormId = req.form ?? (Math.random() < 0.5 ? "FB1" : "FB2");
+	const formBundle = bundle.forms[selectedForm];
+
+	// Copy history and run optional LLM cleanup ONLY on the newest uncleaned entry
+	const history: QuizHistoryEntry[] = req.history.map((item) => ({ ...item }));
+	let lastUsedLlm = false;
+
+	if (history.length > 0) {
+		const latest = history[history.length - 1]!;
+		if (!latest.skip && latest.cleanedText === undefined && latest.rawText?.trim()) {
+			const qIdx = formBundle.questionIndexById.get(latest.questionId);
+			if (qIdx !== undefined) {
+				const q = formBundle.questions[qIdx]!;
+				const res = await maybeCleanWithLlm(q, latest.rawText);
+				latest.cleanedText = res.cleaned;
+				lastUsedLlm = res.usedLlm;
+			}
+		}
+	}
+
+	const replay = replaySession(formBundle, history, bundle.maxSteps);
+	const regions = buildRegionList(replay.regionalDistribution, replay.regionalLift);
+
+	const lastReplayed =
+		replay.historySummary.length > 0
+			? replay.historySummary[replay.historySummary.length - 1]!
+			: null;
+
+	const lastAnswer: LastAnswerFeedback | null = lastReplayed
+		? {
+				questionId: lastReplayed.questionId,
+				rawText: lastReplayed.rawText,
+				cleanedText: lastReplayed.cleanedText,
+				outcomeType: lastReplayed.outcomeType,
+				matchedVariant: lastReplayed.matchedVariant,
+				usedLlm: lastUsedLlm,
+			}
+		: null;
+
+	if (replay.stopDecision.shouldStop || replay.nextQuestionIdx === null) {
+		const twins: TwinDTO[] = replay.topTwins.map((t) => ({
+			anonCode: t.anonCode,
+			probability: t.probability,
+			bundesland: t.bundesland,
+			ort: t.ort,
+			dialectName: t.dialectName,
+			birthDecade: t.birthDecade,
+			answeredCount: t.answeredCount,
+			sharedAnswersCount: t.sharedAnswersCount,
+			comparableAnswersCount: t.comparableAnswersCount,
+			signatureWords: t.signatureWords,
+		}));
+
+		const topTwin = replay.topTwins[0] ?? null;
+		const nQuestions = formBundle.questions.length;
+
+		const answerComparison: AnswerComparisonItem[] = replay.historySummary.map((h) => {
+			let twinVariant: string | null = null;
+			let matched = false;
+			if (topTwin) {
+				const qIdx = formBundle.questionIndexById.get(h.questionId);
+				if (qIdx !== undefined) {
+					const q = formBundle.questions[qIdx]!;
+					const v = formBundle.answers[topTwin.participantIdx * nQuestions + qIdx]!;
+					if (v !== NA_CODE) {
+						twinVariant = q.variants[v] ?? null;
+						if (h.outcomeType === "recognized" && h.outcomeCode === v) {
+							matched = true;
+						}
+					}
+				}
+			}
+			return {
+				questionId: h.questionId,
+				variable: h.variable,
+				image: h.image,
+				userRawText: h.rawText,
+				userMatchedVariant: h.matchedVariant,
+				outcomeType: h.outcomeType,
+				twinVariant,
+				matched,
+			};
+		});
+
+		return {
+			status: "result",
+			form: selectedForm,
+			version: bundle.version,
+			stopReason: replay.stopDecision.stopReason ?? "max_steps",
+			insufficientData: replay.stopDecision.insufficientData,
+			stepsTaken: replay.steps,
+			maxSteps: bundle.maxSteps,
+			recognizedCount: replay.recognizedCount,
+			entropyReduction: replay.stopDecision.entropyReduction,
+			lastAnswer,
+			twins,
+			regions,
+			answerComparison,
+		};
+	}
+
+	const nextQ = formBundle.questions[replay.nextQuestionIdx]!;
 	return {
-		type: "result",
-		location: row["Ort_Name_Normalized"] ?? "",
-		gender: row["F0001"] ?? "",
-		birthyear: Number.parseInt(row["F0002"] ?? ""),
+		status: "question",
+		form: selectedForm,
+		version: bundle.version,
+		step: replay.steps + 1,
+		maxSteps: bundle.maxSteps,
+		question: {
+			id: nextQ.id,
+			frNum: nextQ.frNum,
+			form: selectedForm,
+			variable: nextQ.variable,
+			text: nextQ.text,
+			image: nextQ.image,
+			isSentencePrompt: nextQ.isSentencePrompt,
+			expectedInfoGain: replay.nextQuestionIg,
+		},
+		lastAnswer,
+		progress: {
+			entropyReduction: replay.stopDecision.entropyReduction,
+			recognizedCount: replay.recognizedCount,
+			topRegions: regions.slice(0, 3),
+		},
 	};
+
 }

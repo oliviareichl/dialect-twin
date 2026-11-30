@@ -56,6 +56,7 @@ WORKDIR /app
 USER node
 
 COPY --from=build --chown=node:node /app/.output ./
+COPY --from=build --chown=node:node /app/data/bundle ./data/bundle
 
 ENV NODE_ENV=production
 
