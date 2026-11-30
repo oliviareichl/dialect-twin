@@ -8,6 +8,18 @@ const props = defineProps<{
 	modelName: string;
 }>();
 
+interface DataSpot {
+	group: THREE.Group;
+	rings: THREE.LineLoop[];
+	dot: THREE.Mesh;
+	speed: number;
+	offset: number;
+	maxRadius: number;
+}
+
+let dataSpots: DataSpot[] = [];
+let spotsGroup: THREE.Group | null = null;
+
 const materialPresets = {
 	glossy: {
 		color: "#c0c8d8",
@@ -119,6 +131,7 @@ function loadModel(modelName: string) {
 			currentModel = model;
 
 			isLoading.value = false;
+			generateDataSpots(model, 5);
 		},
 		(progress) => {
 			if (progress.total > 0) {
@@ -214,6 +227,8 @@ onMounted(() => {
 			currentModel.position.y = modelBasePosition.y + Math.sin(floatingTime) * floatingAmplitude;
 		}
 
+		animateDataSpots(clock.elapsedTime);
+
 		renderer.render(scene, camera);
 
 		animationId = requestAnimationFrame(tick);
@@ -268,6 +283,248 @@ watch(
 		}
 	},
 );
+
+function createDataSpot(position: THREE.Vector3, maxRadius: number): DataSpot {
+	const group = new THREE.Group();
+	group.position.copy(position);
+
+	const rings: THREE.LineLoop[] = [];
+
+	// Small center dot
+	const dot = new THREE.Mesh(
+		new THREE.SphereGeometry(maxRadius * 0.035, 20, 20),
+		new THREE.MeshBasicMaterial({
+			color: "#8470ff",
+			depthTest: false,
+			toneMapped: false,
+		}),
+	);
+
+	dot.renderOrder = 20;
+	group.add(dot);
+
+	// Organic contour shape
+	const seed = Math.random() * Math.PI * 2;
+	const points: THREE.Vector3[] = [];
+	const segments = 180;
+
+	for (let i = 0; i < segments; i++) {
+		const angle = (i / segments) * Math.PI * 2;
+
+		const variation =
+			1 +
+			0.17 * Math.sin(3 * angle + seed) +
+			0.11 * Math.cos(2 * angle + seed * 0.7) +
+			0.06 * Math.sin(5 * angle + seed * 1.3) +
+			0.025 * Math.cos(7 * angle + seed);
+
+		points.push(new THREE.Vector3(Math.cos(angle) * variation, Math.sin(angle) * variation, 0));
+	}
+
+	// Seven concentric contour outlines
+	for (let i = 0; i < 7; i++) {
+		const geometry = new THREE.BufferGeometry().setFromPoints(points);
+
+		const material = new THREE.LineBasicMaterial({
+			color: "#8470ff",
+			transparent: true,
+			opacity: 0,
+			depthTest: false,
+			depthWrite: false,
+			toneMapped: false,
+		});
+
+		const ring = new THREE.LineLoop(geometry, material);
+
+		ring.renderOrder = 10;
+		ring.userData.phase = i / 7;
+
+		group.add(ring);
+		rings.push(ring);
+	}
+
+	return {
+		group,
+		rings,
+		dot,
+		speed: 0.4,
+		offset: Math.random(),
+		maxRadius,
+	};
+}
+
+function generateDataSpots(model: THREE.Group, count = 6) {
+	if (spotsGroup) {
+		model.remove(spotsGroup);
+	}
+
+	spotsGroup = new THREE.Group();
+	dataSpots = [];
+
+	model.updateMatrixWorld(true);
+
+	const box = new THREE.Box3().setFromObject(model);
+	const sphere = box.getBoundingSphere(new THREE.Sphere());
+
+	const meshes: THREE.Mesh[] = [];
+
+	model.traverse((child) => {
+		if (child instanceof THREE.Mesh && child.geometry.attributes.position) {
+			meshes.push(child);
+		}
+	});
+
+	if (!meshes.length) return;
+
+	// Keep track of occupied areas
+	const placedSpots: {
+		position: THREE.Vector3;
+		radius: number;
+	}[] = [];
+
+	const bigRadius = sphere.radius * 0.22;
+	const smallRadius = sphere.radius * 0.11;
+
+	function getRandomSurfacePoint(): {
+		position: THREE.Vector3;
+		normal: THREE.Vector3;
+	} | null {
+		const mesh = meshes[Math.floor(Math.random() * meshes.length)];
+
+		const geometry = mesh.geometry;
+		const positions = geometry.attributes.position;
+		const index = geometry.index;
+
+		const triangleCount = index ? index.count / 3 : positions.count / 3;
+
+		if (triangleCount === 0) return null;
+
+		const triangle = Math.floor(Math.random() * triangleCount);
+
+		const ia = index ? index.getX(triangle * 3) : triangle * 3;
+
+		const ib = index ? index.getX(triangle * 3 + 1) : triangle * 3 + 1;
+
+		const ic = index ? index.getX(triangle * 3 + 2) : triangle * 3 + 2;
+
+		const a = new THREE.Vector3().fromBufferAttribute(positions, ia);
+
+		const b = new THREE.Vector3().fromBufferAttribute(positions, ib);
+
+		const c = new THREE.Vector3().fromBufferAttribute(positions, ic);
+
+		let u = Math.random();
+		let v = Math.random();
+
+		if (u + v > 1) {
+			u = 1 - u;
+			v = 1 - v;
+		}
+
+		const localPoint = a
+			.clone()
+			.multiplyScalar(1 - u - v)
+			.add(b.clone().multiplyScalar(u))
+			.add(c.clone().multiplyScalar(v));
+
+		mesh.updateWorldMatrix(true, false);
+
+		const worldPoint = mesh.localToWorld(localPoint.clone());
+
+		const modelPoint = model.worldToLocal(worldPoint.clone());
+
+		const normal = new THREE.Vector3()
+			.subVectors(b, a)
+			.cross(new THREE.Vector3().subVectors(c, a))
+			.normalize();
+
+		const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+
+		normal.applyMatrix3(normalMatrix).normalize();
+
+		modelPoint.add(normal.clone().multiplyScalar(sphere.radius * 0.003));
+
+		return {
+			position: modelPoint,
+			normal,
+		};
+	}
+
+	// Create large wave first, then smaller ones
+	for (let i = 0; i < count; i++) {
+		const isBig = i === 0;
+
+		const spotRadius = isBig ? bigRadius : smallRadius + Math.random() * (bigRadius - smallRadius);
+
+		// Conservative footprint including organic shape variation
+		const collisionRadius = spotRadius * 0.78;
+
+		let accepted = false;
+
+		// Try random surface positions until a free area is found
+		for (let attempt = 0; attempt < 1000; attempt++) {
+			const candidate = getRandomSurfacePoint();
+
+			if (!candidate) continue;
+
+			const overlaps = placedSpots.some((existing) => {
+				const distance = candidate.position.distanceTo(existing.position);
+
+				const minDistance = collisionRadius + existing.radius + sphere.radius * 0.015;
+
+				return distance < minDistance;
+			});
+
+			if (overlaps) continue;
+
+			const spot = createDataSpot(candidate.position, spotRadius);
+
+			spotsGroup!.add(spot.group);
+			dataSpots.push(spot);
+
+			placedSpots.push({
+				position: candidate.position.clone(),
+				radius: collisionRadius,
+			});
+
+			accepted = true;
+			break;
+		}
+
+		if (!accepted) {
+			console.warn(`Could not place data spot ${i + 1} without overlap`);
+		}
+	}
+
+	model.add(spotsGroup);
+
+	console.log("Data spots created:", dataSpots.length);
+}
+
+function animateDataSpots(time: number) {
+	const DURATION = 3;
+
+	dataSpots.forEach((spot) => {
+		spot.rings.forEach((ring) => {
+			const phase = ((time * spot.speed) / DURATION + ring.userData.phase + spot.offset) % 1;
+
+			// Expand outward
+			const radius = spot.maxRadius * (0.08 + phase * 0.45);
+
+			ring.scale.setScalar(radius);
+
+			// Fade in
+			const fadeIn = THREE.MathUtils.smoothstep(phase, 0, 0.08);
+
+			// Fade out
+			const fadeOut = 1 - THREE.MathUtils.smoothstep(phase, 0.72, 1);
+
+			const material = ring.material as THREE.LineBasicMaterial;
+
+			material.opacity = fadeIn * fadeOut * 0.85;
+		});
+	});
+}
 
 onBeforeUnmount(() => {
 	initialized = false;
