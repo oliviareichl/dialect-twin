@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dialect-quiz"
+version = "0.1.0"
+description = "Offline preprocessing, blended-similarity clustering, calibration, CV, and bundle export for the Austrian Dialect Twin quiz."
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.26",
+    "scikit-learn>=1.5",
+    "rapidfuzz>=3.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
