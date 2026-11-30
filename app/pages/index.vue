@@ -50,14 +50,15 @@ onMounted(() => {
 		</div>
 
 		<div class="absolute bottom-[20%] left-[7%] z-20 flex justify-between items-center pt-4">
-			<button
+			<NuxtLinkLocale
+				href="/quiz"
 				class="group border border-[#252923] px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] sm:text-sm"
 			>
 				<span class="flex items-center gap-5">
 					JETZT STARTEN
 					<span class="transition-transform duration-300 group-hover:translate-x-1"> → </span>
 				</span>
-			</button>
+			</NuxtLinkLocale>
 		</div>
 	</MainContent>
 </template>

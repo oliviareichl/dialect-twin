@@ -63,5 +63,21 @@
 			"title": "Page not found"
 		},
 		"title": "Page not found"
+	},
+	"Quiz": {
+		"title": "Dialect twin",
+		"start": "Start quiz",
+		"restart": "Start again",
+		"progress": "Image {n} of up to 10",
+		"image": "Survey image",
+		"answer": "Your dialect answer",
+		"extract": "Copy the word or phrase for the pictured activity from your sentence",
+		"extractError": "Use the spelling from your sentence.",
+		"next": "Next",
+		"skip": "Skip",
+		"result": "Your twin {id} used the same word on {shared} of {comparable} comparable images.",
+		"insufficient": "No answer was recognized. There is too little information to select a twin.",
+		"unavailable": "The quiz is currently unavailable. Please try again later.",
+		"changed": "The quiz model has changed. Start again to use the new version."
 	}
 }
