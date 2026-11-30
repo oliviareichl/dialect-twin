@@ -5,7 +5,7 @@ import { parse } from "csv-parse/sync";
 
 import { dhinfraChatCompletion } from "~/server/ds/dhinfra";
 
-import type { Question, Answer } from "../model/questionaire";
+import type { Question, Answer, Result } from "../model/questionaire";
 
 export type Row = Record<string, string>;
 export type Dataset = Record<string, Row[]>;
@@ -155,4 +155,17 @@ async function cleanFunction(file: number, id: number, answer: string): Promise<
 	}
 
 	return "";
+}
+
+export async function findTwin(_user: Answer[]): Promise<Result> {
+	const dataset = await getDataset();
+	const ds = dataset["export - LexAT-Datenbasis_FB1"];
+	if (!ds?.length) throw Error();
+	const row = ds[Math.floor(Math.random() * ds?.length)];
+	if (!row) throw Error();
+	return {
+		location: row["Ort_Name_Normalized"] ?? "",
+		gender: row["F0001"] ?? "",
+		birthyear: Number.parseInt(row["F0002"] ?? ""),
+	};
 }

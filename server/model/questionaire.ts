@@ -27,3 +27,14 @@ export type Question = {
 	// last user supplied answer, cleaned string
 	last_answer_cleaned?: string;
 };
+
+export type Result = {
+	// Ort_Name_Normalized
+	location: string;
+
+	// F0001
+	gender: string;
+
+	// F0002
+	birthyear: number;
+};
