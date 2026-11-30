@@ -43,6 +43,7 @@
 		"@valibot/to-json-schema": "^1.8.0",
 		"@vueuse/core": "^15.1.0",
 		"@vueuse/nuxt": "^15.1.0",
+		"csv-parse": "^7.0.3",
 		"nitro": "3.0.261103-rc",
 		"nuxt": "^4.7.0",
 		"pino": "^10.4.0",
