@@ -73,14 +73,14 @@ async function getImage(file: number, id: number): Promise<string> {
 		)
 	).json()) as LapisPhen;
 
-	return data["stimulus_media"];
+	return data.stimulus_media;
 }
 
 async function formatRow(file: number, row: Row): Promise<Question> {
 	return {
 		fb: file,
 		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"] ?? "",
-		image: await getImage(file, Number.parseInt(row["Fragecode"] ?? "")),
+		image: await getImage(file, Number.parseInt(row["id"] ?? "")),
 		variable: row["Zielvariable"] ?? "",
 		text: row["Stimulus_Text"] ?? "",
 	};
