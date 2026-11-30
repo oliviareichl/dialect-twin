@@ -3,6 +3,8 @@ import { join, basename, extname, resolve } from "node:path";
 
 import { parse } from "csv-parse/sync";
 
+import { dhinfraChatCompletion } from "~/server/ds/dhinfra";
+
 import type { Question } from "../model/questionaire";
 
 export type Row = Record<string, string>;
@@ -34,13 +36,13 @@ async function loadAll(): Promise<Dataset> {
 	await Promise.all(
 		files.map(async (file) => {
 			const content = await readFile(join(dir, file), "utf8");
-			const rows = parse(content, {
+			const rows: Row[] = parse(content, {
 				columns: true,
 				skip_empty_lines: true,
 				trim: true,
 				bom: true,
 				delimiter: ",",
-			}) as Row[];
+			});
 			dataset[basename(file, extname(file))] = rows;
 			console.log(`[dataset] ${file}: ${rows.length} rows`);
 		}),
@@ -48,6 +50,10 @@ async function loadAll(): Promise<Dataset> {
 
 	console.log(`[dataset] ${files.length} dataset files ${dir} loaded`);
 	return dataset;
+}
+
+function getFilename(file: number): string {
+	return `export - Fragecodes_Variablen_FB${file}`;
 }
 
 // dataset factory
@@ -93,7 +99,7 @@ export async function nextQuestion(_user: string[]) {
 	const dataset = await getDataset();
 	// Fragebogen 1 or Fragebogen 2
 	const file = 1;
-	const filename = `export - Fragecodes_Variablen_FB${file}`;
+	const filename = getFilename(file);
 	// nothing if empty
 	if (!dataset[filename]?.length) return {};
 
@@ -102,4 +108,27 @@ export async function nextQuestion(_user: string[]) {
 	const row = dataset[filename][elem];
 	if (!row) return {};
 	return formatRow(file, row);
+}
+
+async function _cleanFunction(file: number, id: number, answer: string): Promise<string> {
+	const dataset = await getDataset();
+	const question_row = dataset[getFilename(file)]?.find((r) => {
+		return Number.parseInt(r["id"] ?? "") == id;
+	});
+	if (!question_row) return "";
+	const question = question_row["Stimulus_Text"];
+	const data = await dhinfraChatCompletion({
+		model: "deepseek-v4.1-flash",
+		messages: [
+			{
+				role: "user",
+				content: `Ich gebe dir eine Frag und eine Antwort. Extrahiere aus der Antwort das von der Frage beschriebene Nomen oder Verb in Infinitivform.
+				Falls es sich um Dialekt handelt versuche Dialek beizubehalten.
+				Frage: "${question}}";
+				Antwort: "${answer}"`,
+			},
+		],
+	});
+
+	return data["choices"][0]["message"]["content"];
 }
