@@ -87,6 +87,9 @@ export interface TwinDTO {
 	probability: number;
 	bundesland: string;
 	ort: string | null;
+	plz: string | null;
+	lat: number | null;
+	lon: number | null;
 	dialectName: string | null;
 	birthDecade: string | null;
 	answeredCount: number;
@@ -104,6 +107,7 @@ export interface AnswerComparisonItem {
 	outcomeType: "recognized" | "ambig" | "unrec" | "skipped";
 	twinVariant: string | null;
 	matched: boolean;
+	sameVariantPercentage: number | null;
 }
 
 export interface QuizProgressDTO {

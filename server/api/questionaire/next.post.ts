@@ -1,10 +1,7 @@
 import { createError, defineEventHandler, readBody } from "nuxt/server";
 import * as v from "valibot";
-import {
-	BundleUnavailableError,
-	findTwin,
-	StaleBundleVersionError,
-} from "../../ds/questionaire";
+
+import { BundleUnavailableError, findTwin, StaleBundleVersionError } from "../../ds/questionaire";
 import { nextQuizRequestSchema } from "../../model/questionaire";
 
 export default defineEventHandler(async (event) => {
