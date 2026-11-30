@@ -89,6 +89,7 @@ async function getImage(file: number, fragenummer: string): Promise<string> {
 
 async function formatRow(file: number, id: number, row: Row): Promise<Question> {
 	return {
+		type: "question",
 		fb: file,
 		id: id,
 		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"] ?? "",
@@ -167,6 +168,7 @@ export async function findTwin(_user: Answer[]): Promise<Result> {
 	const row = ds[Math.floor(Math.random() * ds?.length)];
 	if (!row) throw Error();
 	return {
+		type: "result",
 		location: row["Ort_Name_Normalized"] ?? "",
 		gender: row["F0001"] ?? "",
 		birthyear: Number.parseInt(row["F0002"] ?? ""),

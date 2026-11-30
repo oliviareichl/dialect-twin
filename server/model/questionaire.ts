@@ -12,6 +12,8 @@ export type Answers = {
 };
 
 export type Question = {
+	type: "question";
+
 	// Fragebogen
 	fb: number;
 	// Fragenummer
@@ -29,6 +31,8 @@ export type Question = {
 };
 
 export type Result = {
+	type: "result";
+
 	// Ort_Name_Normalized
 	location: string;
 
