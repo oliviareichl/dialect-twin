@@ -3,6 +3,12 @@ export interface GeoCoordinates {
 	lng: number;
 }
 
+export interface ResolvedLocation {
+	lat: number;
+	lng: number;
+	isApproximate: boolean;
+}
+
 /**
  * Geographic extremes of Austria matching the north-up Web Mercator outline of
  * `public/assets/models/austria_map.glb` (aspect ~1.93:1).
@@ -23,6 +29,26 @@ const MERCATOR_MIN_Y = mercatorY(AUSTRIA_GEO_BOUNDS.minLat);
 const MERCATOR_MAX_Y = mercatorY(AUSTRIA_GEO_BOUNDS.maxLat);
 
 /**
+ * Checks whether a `(lat, lng)` pair is a valid finite Austrian coordinate (filtering out `0, 0`
+ * sentinel entries and nulls).
+ */
+export function isValidAustriaCoordinates(
+	lat: number | null | undefined,
+	lng: number | null | undefined,
+): boolean {
+	return (
+		typeof lat === "number" &&
+		typeof lng === "number" &&
+		Number.isFinite(lat) &&
+		Number.isFinite(lng) &&
+		lat >= 46.0 &&
+		lat <= 49.5 &&
+		lng >= 9.0 &&
+		lng <= 17.6
+	);
+}
+
+/**
  * Projects an Austrian (lat, lng) pair into normalized UV coordinates `[0..1, 0..1]` across the
  * bounding box of `austria_map.glb` (u: West -> East, v: South -> North).
  */
@@ -39,59 +65,48 @@ export function projectAustriaLatLng(lat: number, lng: number): { u: number; v: 
 }
 
 /**
- * Interior bounding boxes strictly inside Austria's border so random mock coordinates always land
- * directly on the 3D Austria landmass rather than in neighboring countries.
+ * Deterministic regional centroids used ONLY for the ~1.3% of survey records whose PLZ lacks a
+ * geocoded `(lat, lon)` in the dataset bundle.
  */
-const AUSTRIA_INTERIOR_ZONES: ReadonlyArray<{
-	minLat: number;
-	maxLat: number;
-	minLng: number;
-	maxLng: number;
-	weight: number;
-}> = [
-	// Vorarlberg
-	{ minLat: 47.12, maxLat: 47.42, minLng: 9.68, maxLng: 10.02, weight: 4 },
-	// Nordtirol
-	{ minLat: 47.1, maxLat: 47.38, minLng: 10.48, maxLng: 12.22, weight: 12 },
-	// Salzburg & Innergebirg (avoiding Berchtesgaden border notch)
-	{ minLat: 47.14, maxLat: 47.74, minLng: 13.15, maxLng: 13.78, weight: 12 },
-	// Oberösterreich
-	{ minLat: 47.78, maxLat: 48.42, minLng: 13.35, maxLng: 14.68, weight: 16 },
-	// Niederösterreich & Wien
-	{ minLat: 47.85, maxLat: 48.64, minLng: 14.85, maxLng: 16.55, weight: 22 },
-	// Steiermark
-	{ minLat: 46.88, maxLat: 47.58, minLng: 13.95, maxLng: 15.92, weight: 19 },
-	// Kärnten
-	{ minLat: 46.62, maxLat: 46.98, minLng: 13.18, maxLng: 14.72, weight: 11 },
-	// Burgenland (Süd-/Mittelburgenland interior)
-	{ minLat: 47.22, maxLat: 47.55, minLng: 16.22, maxLng: 16.42, weight: 4 },
-];
-
-const TOTAL_ZONE_WEIGHT = AUSTRIA_INTERIOR_ZONES.reduce((sum, z) => sum + z.weight, 0);
+const BUNDESLAND_CENTROIDS: Readonly<Record<string, GeoCoordinates>> = {
+	Burgenland: { lat: 47.503, lng: 16.418 },
+	Kärnten: { lat: 46.722, lng: 14.18 },
+	Niederösterreich: { lat: 48.204, lng: 15.625 },
+	Oberösterreich: { lat: 48.159, lng: 14.028 },
+	Salzburg: { lat: 47.48, lng: 13.19 },
+	Steiermark: { lat: 47.18, lng: 15.14 },
+	Tirol: { lat: 47.269, lng: 11.404 },
+	Vorarlberg: { lat: 47.346, lng: 9.742 },
+	Wien: { lat: 48.2082, lng: 16.3738 },
+};
 
 /**
- * Generates a random mock (lat, lng) coordinate guaranteed to lie inside Austria. Replace this call
- * once the quiz API returns real coordinates for the twin.
+ * Resolves a twin's real `(lat, lon)` from the API response, falling back deterministically to the
+ * twin's Bundesland centroid only if the record has no valid coordinates.
  */
-export function getRandomAustriaCoordinates(): GeoCoordinates {
-	let pick = Math.random() * TOTAL_ZONE_WEIGHT;
-	let chosen = AUSTRIA_INTERIOR_ZONES[0]!;
-
-	for (const zone of AUSTRIA_INTERIOR_ZONES) {
-		pick -= zone.weight;
-		if (pick <= 0) {
-			chosen = zone;
-			break;
-		}
+export function resolveTwinCoordinates(input: {
+	lat?: number | null;
+	lon?: number | null;
+	bundesland?: string | null;
+}): ResolvedLocation | null {
+	if (isValidAustriaCoordinates(input.lat, input.lon)) {
+		return {
+			lat: input.lat!,
+			lng: input.lon!,
+			isApproximate: false,
+		};
 	}
 
-	const lat = chosen.minLat + Math.random() * (chosen.maxLat - chosen.minLat);
-	const lng = chosen.minLng + Math.random() * (chosen.maxLng - chosen.minLng);
+	const regionFallback = input.bundesland ? BUNDESLAND_CENTROIDS[input.bundesland] : undefined;
+	if (regionFallback) {
+		return {
+			lat: regionFallback.lat,
+			lng: regionFallback.lng,
+			isApproximate: true,
+		};
+	}
 
-	return {
-		lat: Number(lat.toFixed(4)),
-		lng: Number(lng.toFixed(4)),
-	};
+	return null;
 }
 
 export function formatCoordinates(lat: number, lng: number): string {

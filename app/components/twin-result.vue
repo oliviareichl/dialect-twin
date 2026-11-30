@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type Lenis from "lenis";
 
-import AustriaPinMap from "@/components/austria-pin-map.vue";
+import AustriaPinMap, { type AustriaMapPin } from "@/components/austria-pin-map.vue";
 import ResultTubesCanvas from "@/components/result-tubes-canvas.vue";
-import { type GeoCoordinates, getRandomAustriaCoordinates } from "@/lib/austria-geo";
+import { resolveTwinCoordinates } from "@/lib/austria-geo";
 import type { QuizResultResponse, StopReason, TwinDTO } from "~/server/model/questionaire";
 
 const props = defineProps<{
@@ -31,8 +31,37 @@ const hasDistinctOrt = computed(() => {
 	return Boolean(twin?.ort && twin.ort !== twin.bundesland);
 });
 
-// Temporary mock coordinates in Austria until the quiz API provides real lat/lng values
-const twinCoordinates = ref<GeoCoordinates>(getRandomAustriaCoordinates());
+const hoveredNeighborId = ref<string | null>(null);
+const selectedNeighborId = ref<string | null>(null);
+
+const primaryLocation = computed(() =>
+	primaryTwin.value ? resolveTwinCoordinates(primaryTwin.value) : null,
+);
+
+const focusedNeighborId = computed(() => hoveredNeighborId.value ?? selectedNeighborId.value);
+
+const neighborMapPins = computed<AustriaMapPin[]>(() => {
+	const pins: AustriaMapPin[] = [];
+	runnerUpTwins.value.forEach((twin, idx) => {
+		const loc = resolveTwinCoordinates(twin);
+		if (!loc) return;
+		pins.push({
+			id: twin.anonCode,
+			lat: loc.lat,
+			lng: loc.lng,
+			plz: twin.plz,
+			label: twin.ort ?? twin.bundesland,
+			sublabel: twin.bundesland,
+			badge: `0${idx + 2}`,
+			isApproximate: loc.isApproximate,
+		});
+	});
+	return pins;
+});
+
+function toggleSelectedNeighbor(id: string) {
+	selectedNeighborId.value = selectedNeighborId.value === id ? null : id;
+}
 
 const stopReasonLabel = computed(() => {
 	const map: Record<StopReason, string> = {
@@ -332,7 +361,8 @@ onMounted(() => {
 watch(
 	() => props.result,
 	() => {
-		twinCoordinates.value = getRandomAustriaCoordinates();
+		hoveredNeighborId.value = null;
+		selectedNeighborId.value = null;
 		startIntroSequence();
 	},
 );
@@ -579,14 +609,15 @@ onBeforeUnmount(() => {
 						</div>
 
 						<!-- 3D Austria GLB Map with Pulsing Three.js Waveform Pin -->
-						<div class="mt-4 w-full max-w-5xl">
+						<div v-if="primaryLocation" class="mt-4 w-full max-w-5xl">
 							<ClientOnly>
 								<AustriaPinMap
-									:lat="twinCoordinates.lat"
-									:lng="twinCoordinates.lng"
+									:lat="primaryLocation.lat"
+									:lng="primaryLocation.lng"
+									:plz="primaryTwin.plz"
 									:label="primaryTwin.ort ?? primaryTwin.bundesland"
 									:sublabel="hasDistinctOrt ? primaryTwin.bundesland : undefined"
-									is-mock
+									:is-approximate="primaryLocation.isApproximate"
 								/>
 							</ClientOnly>
 						</div>
@@ -657,6 +688,12 @@ onBeforeUnmount(() => {
 									<div class="flex justify-between gap-4 py-3">
 										<dt class="text-[#252923]/65">Ort</dt>
 										<dd class="font-semibold">{{ primaryTwin.ort ?? "—" }}</dd>
+									</div>
+									<div v-if="primaryTwin.plz" class="flex justify-between gap-4 py-3">
+										<dt class="text-[#252923]/65">Postleitzahl</dt>
+										<dd class="font-mono text-xs font-semibold tabular-nums">
+											{{ primaryTwin.plz }}
+										</dd>
 									</div>
 									<div class="flex justify-between gap-4 py-3">
 										<dt class="text-[#252923]/65">Bundesland</dt>
@@ -917,10 +954,18 @@ onBeforeUnmount(() => {
 							<article
 								v-for="(twin, idx) in runnerUpTwins"
 								:key="twin.anonCode"
-								class="flex flex-col justify-between border border-[#252923]/25 bg-[#E5E7E7]/78 p-6 backdrop-blur-md transition-transform duration-500 sm:p-8"
+								class="flex flex-col justify-between border bg-[#E5E7E7]/78 p-6 backdrop-blur-md transition-[transform,border-color] duration-300 sm:p-8"
+								:class="
+									focusedNeighborId === twin.anonCode
+										? 'border-[#8470ff]'
+										: 'border-[#252923]/25 hover:border-[#252923]/55'
+								"
 								:style="{
 									transform: `translate3d(0, ${(1 - runnersProgress) * (24 + idx * 18)}px, 0)`,
 								}"
+								@mouseenter="hoveredNeighborId = twin.anonCode"
+								@mouseleave="hoveredNeighborId = null"
+								@click="toggleSelectedNeighbor(twin.anonCode)"
 							>
 								<div>
 									<div class="flex items-start justify-between gap-4">
@@ -928,7 +973,9 @@ onBeforeUnmount(() => {
 											<p
 												class="font-serif text-[10px] font-semibold tracking-[0.22em] text-[#252923]/60"
 											>
-												PLATZ 0{{ idx + 2 }} · {{ twin.bundesland.toUpperCase() }}
+												PLATZ 0{{ idx + 2 }}
+												<template v-if="twin.plz"> · {{ twin.plz }}</template>
+												· {{ twin.bundesland.toUpperCase() }}
 											</p>
 											<h3
 												class="mt-1 font-['Bodoni_Moda',serif] text-3xl font-bold leading-tight tracking-[-0.04em] sm:text-4xl"
@@ -983,6 +1030,19 @@ onBeforeUnmount(() => {
 									</div>
 								</div>
 							</article>
+						</div>
+
+						<!-- 3D Austria GLB Map for Nächste sprachliche Nachbarn -->
+						<div v-if="neighborMapPins.length > 0" class="mt-6 w-full">
+							<ClientOnly>
+								<AustriaPinMap
+									:pins="neighborMapPins"
+									:active-pin-id="focusedNeighborId"
+									label="NÄCHSTE NACHBARN"
+									@hover-pin="(id) => (hoveredNeighborId = id)"
+									@select-pin="toggleSelectedNeighbor"
+								/>
+							</ClientOnly>
 						</div>
 					</div>
 				</section>

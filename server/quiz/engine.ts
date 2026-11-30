@@ -94,6 +94,9 @@ export interface BundleParticipant {
 	plz?: string | null;
 	lat?: number | null;
 	lon?: number | null;
+	plz?: string | null;
+	lat?: number | null;
+	lon?: number | null;
 	dialectName: string | null;
 	birthDecade: string | null;
 	answeredCount: number;
@@ -612,15 +615,22 @@ export function replaySession(
 				}
 			}
 		}
+		const hasValidCoords =
+			typeof part.lat === "number" &&
+			typeof part.lon === "number" &&
+			Number.isFinite(part.lat) &&
+			Number.isFinite(part.lon) &&
+			part.lat >= 46.0 &&
+			part.lat <= 49.5 &&
+			part.lon >= 9.0 &&
+			part.lon <= 17.6;
+
 		return {
 			participantIdx: idx,
 			anonCode: part.anonCode,
 			probability: p[idx]!,
 			bundesland: part.bundesland,
 			ort: part.ort,
-			plz: part.plz ?? null,
-			lat: part.lat ?? null,
-			lon: part.lon ?? null,
 			dialectName: part.dialectName,
 			birthDecade: part.birthDecade,
 			answeredCount: part.answeredCount,
