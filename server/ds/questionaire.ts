@@ -15,16 +15,25 @@ function getDataDir() {
 	return resolve(join(process.cwd(), "data"));
 }
 
-let loadPromise: Promise<Dataset> | null = null;
+const entropy = (row: number[]) => -row.reduce((h, p) => h + (p > 0 ? p * Math.log2(p) : 0), 0);
 
-// singleton init
-export function initDataset(): Promise<Dataset> {
-	if (!loadPromise) {
-		loadPromise = loadAll().catch((err) => {
-			throw err;
+export function gain(panel: Panel, j: number, weights: number[]) {
+	const q = panel.questions[j]!;
+	if (q.channel.every((row) => row.every((p, a) => p === q.channel[0]![a]))) return 0;
+	const mass = q.variants.map(() => 0);
+	panel.candidates.forEach((c, i) => {
+		const x = c.cells[j]!;
+		mass[x] = mass[x]! + weights[i]!;
+	});
+	const mean = q.variants.map(() => 0);
+	let conditional = 0;
+	for (const [x, row] of q.channel.entries()) {
+		conditional += mass[x]! * entropy(row);
+		row.forEach((p, a) => {
+			mean[a] = mean[a]! + mass[x]! * p;
 		});
 	}
-	return loadPromise;
+	return q.recognition * Math.max(0, entropy(mean) - conditional);
 }
 
 // do the work, load and parse data set form CSV

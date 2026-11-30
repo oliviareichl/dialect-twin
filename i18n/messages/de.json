@@ -63,5 +63,21 @@
 			"title": "Seite nicht gefunden"
 		},
 		"title": "Seite nicht gefunden"
+	},
+	"Quiz": {
+		"title": "Dialekt-Zwilling",
+		"start": "Quiz starten",
+		"restart": "Neu starten",
+		"progress": "Bild {n} von maximal 10",
+		"image": "Bild aus dem Fragebogen",
+		"answer": "Ihre Antwort im Dialekt",
+		"extract": "Übernehmen Sie das Wort oder die Wortgruppe für die dargestellte Tätigkeit aus Ihrem Satz",
+		"extractError": "Verwenden Sie die Schreibweise aus Ihrem Satz.",
+		"next": "Weiter",
+		"skip": "Überspringen",
+		"result": "Ihr Zwilling {id} verwendete bei {shared} von {comparable} vergleichbaren Bildern dasselbe Wort.",
+		"insufficient": "Keine Antwort wurde erkannt. Für die Auswahl eines Zwillings fehlen Angaben.",
+		"unavailable": "Das Quiz ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.",
+		"changed": "Das Quizmodell wurde aktualisiert. Bitte starten Sie erneut."
 	}
 }
