@@ -7,6 +7,7 @@ export interface ChatCompletionRequest {
 	model: string;
 	messages: ChatMessage[];
 	temperature?: number;
+	resoning_effort: "none" | "minimal" | "low" | "medium" | "high";
 	max_tokens?: number;
 }
 
@@ -46,6 +47,7 @@ export async function dhinfraChatCompletion(
 		const content = payload.choices?.[0]?.message?.content?.trim();
 		return content && content.length > 0 ? content : null;
 	} catch {
+		console.log("Error");
 		return null;
 	}
 }

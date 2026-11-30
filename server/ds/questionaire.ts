@@ -173,7 +173,6 @@ async function loadBundle(): Promise<LoadedQuizBundle> {
 		loadForm(bundleDir, manifest.forms.FB2),
 	]);
 
-
 	return {
 		version: manifest.version,
 		maxSteps: manifest.maxSteps || MAX_STEPS,
@@ -219,8 +218,7 @@ async function maybeCleanWithLlm(
 
 	const llmResult = await dhinfraChatCompletion({
 		model: "deepseek-v4.1-flash",
-		temperature: 0,
-		max_tokens: 32,
+		resoning_effort: "minimal",
 		messages: [
 			{
 				role: "user",
@@ -388,5 +386,4 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 			topRegions: regions.slice(0, 3),
 		},
 	};
-
 }
