@@ -1,5 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join, basename, extname, resolve } from "node:path";
+import { access, readdir, readFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
 
 import { parse } from "csv-parse/sync";
 
@@ -61,32 +61,37 @@ export function getDataset(): Promise<Dataset> {
 	return initDataset();
 }
 
-type LapisPhen = {
-	stimulus_media: string;
-	id: number;
-	phenomenon_name: string;
-};
+function getStimuliDir() {
+	return resolve(join(process.cwd(), "public", "stimuli"));
+}
 
-// TODO map zielvariable to actual image file in cloude
-async function getImage(file: number, id: number): Promise<string> {
-	const data = (await (
-		await fetch(
-			`https://lapis-backend.lapis-online.at/questions/phen/${(file == 1 ? 0 : 92) + id}`,
-			{
-				method: "GET",
-				headers: { Accept: "application/json" },
-			},
-		)
-	).json()) as LapisPhen;
+const STIMULI_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
 
-	return data.stimulus_media;
+async function getImage(file: number, fragenummer: string): Promise<string> {
+	const name = fragenummer.trim();
+	if (!name || !/^[A-Za-z0-9_-]+$/.test(name)) return "";
+
+	const stem = file === 2 ? `${name}_2` : name;
+	const stimuliDir = getStimuliDir();
+
+	for (const ext of STIMULI_EXTENSIONS) {
+		const filename = `${stem}${ext}`;
+		try {
+			await access(join(stimuliDir, filename));
+			return `/stimuli/${filename}`;
+		} catch {
+			// Try next extension.
+		}
+	}
+
+	return "";
 }
 
 async function formatRow(file: number, row: Row): Promise<Question> {
 	return {
 		fb: file,
 		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"] ?? "",
-		image: await getImage(file, Number.parseInt(row["id"] ?? "")),
+		image: await getImage(file, row["Fragenummer"] ?? ""),
 		variable: row["Zielvariable"] ?? "",
 		text: row["Stimulus_Text"] ?? "",
 	};
