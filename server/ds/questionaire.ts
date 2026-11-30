@@ -15,16 +15,23 @@ import type {
 import {
 	type BundleParticipantsFile,
 	type BundleQuestion,
+	DEFAULT_STOPPING_PARAMS,
 	type LoadedFormBundle,
 	MAX_STEPS,
 	precomputeRowEntropies,
 	replaySession,
+	type StoppingParams,
 } from "../quiz/engine.ts";
-import { NA_CODE, normalizeDialect } from "../quiz/matcher.ts";
+import {
+	compilePmiModel,
+	DEFAULT_SIMILARITY_CONFIG,
+	NA_CODE,
+	normalizeDialect,
+	type PmiModelJSON,
+	type SimilarityConfig,
+	type SimilarityWeights,
+} from "../quiz/matcher.ts";
 import { dhinfraChatCompletion, isDhinfraConfigured } from "./dhinfra.ts";
-
-export type Row = Record<string, string>;
-export type Dataset = Record<string, Row[]>;
 
 interface FileRef {
 	path: string;
@@ -35,12 +42,17 @@ interface FormManifest {
 	form: FormId;
 	nQuestions: number;
 	nParticipants: number;
-	tau: number;
+	tau?: number;
+	tauPolicy?: string;
+	meanSelectedTau?: number;
 	delta: number;
+	temperature?: number;
+	similarityWeights?: SimilarityWeights;
 	files: {
 		questions: FileRef;
 		participants: FileRef;
 		answers: FileRef;
+		pmi?: FileRef;
 	};
 }
 
@@ -49,6 +61,7 @@ interface BundleManifest {
 	version: string;
 	generatedAt: string;
 	maxSteps: number;
+	stoppingParams?: StoppingParams;
 	forms: Partial<Record<FormId, FormManifest>>;
 }
 
@@ -111,11 +124,16 @@ async function readVerifiedFile(bundleDir: string, ref: FileRef): Promise<Buffer
 	return raw;
 }
 
-async function loadForm(bundleDir: string, fm: FormManifest): Promise<LoadedFormBundle> {
-	const [qBuf, pBuf, u8Buf] = await Promise.all([
+async function loadForm(
+	bundleDir: string,
+	fm: FormManifest,
+	stoppingParams: StoppingParams,
+): Promise<LoadedFormBundle> {
+	const [qBuf, pBuf, u8Buf, pmiBuf] = await Promise.all([
 		readVerifiedFile(bundleDir, fm.files.questions),
 		readVerifiedFile(bundleDir, fm.files.participants),
 		readVerifiedFile(bundleDir, fm.files.answers),
+		fm.files.pmi ? readVerifiedFile(bundleDir, fm.files.pmi) : Promise.resolve(null),
 	]);
 
 	const questions = JSON.parse(qBuf.toString("utf8")) as BundleQuestion[];
@@ -146,6 +164,13 @@ async function loadForm(bundleDir: string, fm: FormManifest): Promise<LoadedForm
 		rowEntropies.push(precomputeRowEntropies(q.C));
 	}
 
+	const pmiModel = pmiBuf
+		? compilePmiModel(JSON.parse(pmiBuf.toString("utf8")) as PmiModelJSON)
+		: null;
+	const similarityConfig: SimilarityConfig = fm.similarityWeights
+		? { weights: fm.similarityWeights, pmiModel }
+		: DEFAULT_SIMILARITY_CONFIG;
+
 	return {
 		form: fm.form,
 		questions,
@@ -154,6 +179,9 @@ async function loadForm(bundleDir: string, fm: FormManifest): Promise<LoadedForm
 		regionPriors: participantsFile.regionPriors,
 		answers,
 		rowEntropies,
+		temperature: fm.temperature ?? 1.0,
+		similarityConfig,
+		stoppingParams,
 	};
 }
 
@@ -166,16 +194,24 @@ async function loadBundle(): Promise<LoadedQuizBundle> {
 		throw new Error("Bundle manifest must include both FB1 and FB2 forms");
 	}
 
-	// calculate dialect twin
-	// IF - dialect twin found return Result
+	const stoppingParams: StoppingParams = {
+		...DEFAULT_STOPPING_PARAMS,
+		...(manifest.stoppingParams ?? {}),
+		maxSteps: manifest.stoppingParams?.maxSteps ?? manifest.maxSteps ?? MAX_STEPS,
+	};
+
 	const [fb1, fb2] = await Promise.all([
-		loadForm(bundleDir, manifest.forms.FB1),
-		loadForm(bundleDir, manifest.forms.FB2),
+		loadForm(bundleDir, manifest.forms.FB1, stoppingParams),
+		loadForm(bundleDir, manifest.forms.FB2, stoppingParams),
 	]);
+
+	console.log(
+		`[dialect-bundle] loaded v=${manifest.version} | FB1: ${fb1.questions.length}q/${fb1.participants.length}p (T=${fb1.temperature}, pmi=${fb1.similarityConfig.weights.pmi}) | FB2: ${fb2.questions.length}q/${fb2.participants.length}p (T=${fb2.temperature}, pmi=${fb2.similarityConfig.weights.pmi})`,
+	);
 
 	return {
 		version: manifest.version,
-		maxSteps: manifest.maxSteps || MAX_STEPS,
+		maxSteps: stoppingParams.maxSteps,
 		generatedAt: manifest.generatedAt,
 		forms: { FB1: fb1, FB2: fb2 },
 	};
@@ -204,13 +240,11 @@ async function maybeCleanWithLlm(
 		return { cleaned: trimmed, usedLlm: false };
 	}
 
-	// Fast path: if already an exact dictionary hit, skip external LLM call
 	const norm = normalizeDialect(trimmed);
 	if (norm && Object.hasOwn(question.exactLookup, norm)) {
 		return { cleaned: trimmed, usedLlm: false };
 	}
 
-	// Invoke LLM cleanup on sentence-origin prompts or multi-word free-text phrases
 	const isMultiWord = trimmed.includes(" ");
 	if (!question.isSentencePrompt && !isMultiWord) {
 		return { cleaned: trimmed, usedLlm: false };
@@ -222,10 +256,12 @@ async function maybeCleanWithLlm(
 		messages: [
 			{
 				role: "user",
-				content: `Ich gebe dir eine Frage und eine Antwort. Extrahiere aus der Antwort das von der Frage beschriebene Nomen oder Verb in Infinitivform.
-				Falls es sich um Dialekt handelt, versuche Dialekt beizubehalten.
-				Frage: "${question.rawText}";
-				Antwort: "${trimmed}"`,
+				content:
+					`Ich gebe dir eine Frage und eine Antwort aus einer österreichischen Dialektumfrage. ` +
+					`Extrahiere ausschließlich das zentrale dialektale Nomen oder Verb (bei Verben in Infinitivform) ` +
+					`und behalte die Dialekt-Schreibweise genau bei. Antworte nur mit dem Wort ohne Erklärung.\n` +
+					`Frage: "${question.rawText}"\n` +
+					`Antwort: "${trimmed}"`,
 			},
 		],
 	});
@@ -245,7 +281,6 @@ async function maybeCleanWithLlm(
 	return { cleaned: cleanedLine, usedLlm: true };
 }
 
-// Use
 export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 	let bundle: LoadedQuizBundle;
 	try {
@@ -260,11 +295,9 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 		throw new StaleBundleVersionError(bundle.version, req.version);
 	}
 
-	// Choose form: honor explicit request form, otherwise pick randomly between FB1 & FB2 at session start
 	const selectedForm: FormId = req.form ?? (Math.random() < 0.5 ? "FB1" : "FB2");
 	const formBundle = bundle.forms[selectedForm];
 
-	// Copy history and run optional LLM cleanup ONLY on the newest uncleaned entry
 	const history: QuizHistoryEntry[] = req.history.map((item) => ({ ...item }));
 	let lastUsedLlm = false;
 
@@ -281,7 +314,7 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 		}
 	}
 
-	const replay = replaySession(formBundle, history, bundle.maxSteps);
+	const replay = replaySession(formBundle, history);
 	const regions = buildRegionList(replay.regionalDistribution, replay.regionalLift);
 
 	const lastReplayed =
@@ -306,6 +339,9 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 			probability: t.probability,
 			bundesland: t.bundesland,
 			ort: t.ort,
+			plz: t.plz,
+			lat: t.lat,
+			lon: t.lon,
 			dialectName: t.dialectName,
 			birthDecade: t.birthDecade,
 			answeredCount: t.answeredCount,
@@ -316,20 +352,38 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 
 		const topTwin = replay.topTwins[0] ?? null;
 		const nQuestions = formBundle.questions.length;
+		const nParticipants = formBundle.participants.length;
 
 		const answerComparison: AnswerComparisonItem[] = replay.historySummary.map((h) => {
 			let twinVariant: string | null = null;
 			let matched = false;
-			if (topTwin) {
-				const qIdx = formBundle.questionIndexById.get(h.questionId);
-				if (qIdx !== undefined) {
-					const q = formBundle.questions[qIdx]!;
+			let sameVariantPercentage: number | null = null;
+			const qIdx = formBundle.questionIndexById.get(h.questionId);
+			if (qIdx !== undefined) {
+				const q = formBundle.questions[qIdx]!;
+				if (topTwin) {
 					const v = formBundle.answers[topTwin.participantIdx * nQuestions + qIdx]!;
 					if (v !== NA_CODE) {
 						twinVariant = q.variants[v] ?? null;
 						if (h.outcomeType === "recognized" && h.outcomeCode === v) {
 							matched = true;
 						}
+					}
+				}
+				if (h.outcomeType === "recognized" && h.outcomeCode !== null) {
+					let validCount = 0;
+					let sameVariantCount = 0;
+					for (let i = 0; i < nParticipants; i++) {
+						const v = formBundle.answers[i * nQuestions + qIdx]!;
+						if (v !== NA_CODE) {
+							validCount++;
+							if (v === h.outcomeCode) {
+								sameVariantCount++;
+							}
+						}
+					}
+					if (validCount > 0) {
+						sameVariantPercentage = Math.round((sameVariantCount / validCount) * 10000) / 100;
 					}
 				}
 			}
@@ -342,6 +396,7 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 				outcomeType: h.outcomeType,
 				twinVariant,
 				matched,
+				sameVariantPercentage,
 			};
 		});
 
