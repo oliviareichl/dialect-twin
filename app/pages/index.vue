@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import Lenis from "lenis";
-
+import QuestionCard from "@/components/question-card.vue";
+import type { Answer, Answers } from "~/server/model/questionaire";
 import type { Question } from "~/server/model/questionaire";
 
 const t = useTranslations();
@@ -10,15 +10,49 @@ usePageMetadata({
 });
 
 const { getNextQuestion, pending } = useNextQuestion();
-const { $lenis, $lockScrollUpAt } = useNuxtApp();
+const { $lenis } = useNuxtApp();
 
 const question = ref<Question | null>(null);
 const questionSection = ref<HTMLElement | null>(null);
 
+const answer = ref("");
+const answers = ref<Answer[]>([]);
+
+const submitAnswer = async () => {
+	if (!question.value || pending.value) return;
+
+	const currentAnswer = answer.value.trim();
+
+	if (!currentAnswer) return;
+
+	const newAnswer: Answer = {
+		fb: question.value.fb,
+		id: question.value.id,
+		text: currentAnswer,
+	};
+
+	const updatedAnswers = [...answers.value, newAnswer];
+
+	console.log("Submitting answer:", updatedAnswers);
+
+	try {
+		const nextQuestion = await getNextQuestion({
+			user: updatedAnswers,
+		});
+
+		answers.value = updatedAnswers;
+		question.value = nextQuestion;
+
+		answer.value = "";
+	} catch (error) {
+		console.error("Could not submit answer:", error);
+	}
+};
 const visible = ref(false);
 const started = ref(false);
 
 onMounted(async () => {
+	$lenis.stop();
 	visible.value = true;
 
 	try {
@@ -34,15 +68,19 @@ const startQuestionnaire = () => {
 	if (!canStartQuestionnaire.value || !questionSection.value) return;
 
 	started.value = true;
+	$lenis.start();
 
 	$lenis.scrollTo(questionSection.value, {
 		duration: 1.5,
-
 		onComplete: () => {
-			$lockScrollUpAt(questionSection.value!);
+			$lenis.stop();
 		},
 	});
 };
+
+onBeforeUnmount(() => {
+	$lenis.start();
+});
 </script>
 
 <template>
@@ -90,7 +128,7 @@ const startQuestionnaire = () => {
 					class="group border border-[#252923] px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] disabled:opacity-50 sm:text-sm"
 				>
 					<span class="flex items-center gap-5">
-						{{ pending ? "LÄDT..." : "JETZT STARTEN" }}
+						JETZT STARTEN
 						<span class="transition-transform duration-300 group-hover:translate-x-1"> → </span>
 					</span>
 				</button>
@@ -100,11 +138,14 @@ const startQuestionnaire = () => {
 		<section
 			v-if="question"
 			ref="questionSection"
-			class="relative z-10 min-h-screen bg-[#E5E7E7] px-8 py-24"
+			class="relative z-10 min-h-[100svh] w-full overflow-hidden bg-[#E5E7E7]"
 		>
-			<div class="container mx-auto">
-				<pre>{{ question }}</pre>
-			</div>
+			<QuestionCard
+				:question="question"
+				:currentQuestion="answers.length + 1"
+				v-model:answer="answer"
+				@submit="submitAnswer"
+			/>
 		</section>
 	</MainContent>
 </template>
