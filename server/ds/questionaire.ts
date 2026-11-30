@@ -3,7 +3,7 @@ import { join, basename, extname, resolve } from "node:path";
 
 import { parse } from "csv-parse/sync";
 
-import type { Question } from "../../questionaire";
+import type { Question } from "../model/questionaire";
 
 export type Row = Record<string, string>;
 export type Dataset = Record<string, Row[]>;
@@ -63,15 +63,15 @@ function getImage(zielvariable?: string): string {
 function formatRow(file: number, row: Row): Question {
 	return {
 		fb: file,
-		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"],
+		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"] ?? "",
 		image: getImage(row["Zielvariable"]),
-		text: row["Stimulus_Text"],
+		text: row["Stimulus_Text"] ?? "",
 	};
 }
 
 // TODO intelligent question selection
 // user: user supplied answers
-export async function nextQuestion(user: string[]) {
+export async function nextQuestion(_user: string[]) {
 	// get dataset from loader
 	const dataset = await getDataset();
 	// Fragebogen 1 or Fragebogen 2
