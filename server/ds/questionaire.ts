@@ -2,10 +2,11 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 
 import { parse } from "csv-parse/sync";
+import LazyResult_ from "postcss/lib/lazy-result";
 
 import { dhinfraChatCompletion } from "~/server/ds/dhinfra";
 
-import type { Question } from "../model/questionaire";
+import type { Question, Answer } from "../model/questionaire";
 
 export type Row = Record<string, string>;
 export type Dataset = Record<string, Row[]>;
@@ -87,9 +88,10 @@ async function getImage(file: number, fragenummer: string): Promise<string> {
 	return "";
 }
 
-async function formatRow(file: number, row: Row): Promise<Question> {
+async function formatRow(file: number, id: number, row: Row): Promise<Question> {
 	return {
 		fb: file,
+		id: id,
 		code: row[file == 1 ? "Antwordcode_Dialektal" : "Antwordcode_Dialekt_UGS"] ?? "",
 		image: await getImage(file, row["Fragenummer"] ?? ""),
 		variable: row["Zielvariable"] ?? "",
@@ -99,23 +101,35 @@ async function formatRow(file: number, row: Row): Promise<Question> {
 
 // TODO intelligent question selection
 // user: user supplied answers
-export async function nextQuestion(_user: string[]) {
+export async function nextQuestion(user: Answer[]) {
 	// get dataset from loader
 	const dataset = await getDataset();
 	// Fragebogen 1 or Fragebogen 2
 	const file = 1;
 	const filename = getFilename(file);
+
+	let cleaned_user_answer = null;
+
 	// nothing if empty
 	if (!dataset[filename]?.length) return {};
 
+	if (user.length > 0) {
+		const lastAnswer = user[length - 1];
+		if (lastAnswer) {
+			cleaned_user_answer = await cleanFunction(lastAnswer.fb, lastAnswer.id, lastAnswer.text);
+		}
+	}
+
 	// HACK: for debugging random selection
-	const elem = Math.floor(Math.random() * dataset[filename]?.length);
-	const row = dataset[filename][elem];
+	const id = Math.floor(Math.random() * dataset[filename]?.length);
+	const row = dataset[filename][id];
 	if (!row) return {};
-	return formatRow(file, row);
+	let next_question = await formatRow(file, id, row);
+	if (cleaned_user_answer) next_question.last_answer_cleaned = cleaned_user_answer;
+	return next_question;
 }
 
-async function _cleanFunction(file: number, id: number, answer: string): Promise<string> {
+async function cleanFunction(file: number, id: number, answer: string): Promise<string> {
 	const dataset = await getDataset();
 	const question_row = dataset[getFilename(file)]?.find((r) => {
 		return Number.parseInt(r["id"] ?? "") == id;

@@ -1,11 +1,29 @@
+export type Answer = {
+	// Fragebogen
+	fb: number;
+	// Fragenummer
+	id: number;
+	// User Answer, replaced in FE by last_answer_cleaned
+	text: string;
+};
+
 export type Answers = {
-	user: string[];
+	user: Answer[];
 };
 
 export type Question = {
+	// Fragebogen
 	fb: number;
+	// Fragenummer
+	id: number;
+	// Antworkcode
 	code: string;
+	// Stimulus_media
 	image: string;
+	// Stimulus_text
 	text: string;
+	// Zielvariable
 	variable: string;
+	// last user supplied answer, cleaned string
+	last_answer_cleaned?: string;
 };
