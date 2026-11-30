@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import QuestionCard from "@/components/question-card.vue";
-import type { Answer, Answers } from "~/server/model/questionaire";
-import type { Question } from "~/server/model/questionaire";
+import TwinResult from "@/components/twin-result.vue";
+import { type FormSelection, useDialectQuiz } from "@/composables/use-questionnaire";
 
 const t = useTranslations();
 
@@ -9,62 +9,75 @@ usePageMetadata({
 	title: t("IndexPage.meta.title"),
 });
 
-const { getNextQuestion, pending } = useNextQuestion();
+const {
+	preferredForm,
+	step,
+	maxSteps,
+	question,
+	progress,
+	lastAnswer,
+	result,
+	pending,
+	errorMessage,
+	startSession,
+	submitAnswer,
+	skipQuestion,
+} = useDialectQuiz();
+
 const { $lenis } = useNuxtApp();
 
-const question = ref<Question | null>(null);
 const questionSection = ref<HTMLElement | null>(null);
-
+const resultSection = ref<HTMLElement | null>(null);
 const answer = ref("");
-const answers = ref<Answer[]>([]);
-
-const submitAnswer = async () => {
-	if (!question.value || pending.value) return;
-
-	const currentAnswer = answer.value.trim();
-
-	if (!currentAnswer) return;
-
-	const newAnswer: Answer = {
-		fb: question.value.fb,
-		id: question.value.id,
-		text: currentAnswer,
-	};
-
-	const updatedAnswers = [...answers.value, newAnswer];
-
-	console.log("Submitting answer:", updatedAnswers);
-
-	try {
-		const nextQuestion = await getNextQuestion({
-			user: updatedAnswers,
-		});
-
-		answers.value = updatedAnswers;
-		question.value = nextQuestion;
-
-		answer.value = "";
-	} catch (error) {
-		console.error("Could not submit answer:", error);
-	}
-};
 const visible = ref(false);
 const started = ref(false);
+
+const formOptions: Array<{ value: FormSelection; label: string }> = [
+	{ value: "random", label: "ZUFÄLLIG" },
+	{ value: "FB1", label: "FB 1 (41)" },
+	{ value: "FB2", label: "FB 2 (26)" },
+];
+
+async function handleSubmit() {
+	const current = answer.value.trim();
+	if (!current || pending.value) return;
+	await submitAnswer(current);
+	answer.value = "";
+}
+
+async function handleSkip() {
+	if (pending.value) return;
+	await skipQuestion();
+	answer.value = "";
+}
+
+async function selectForm(choice: FormSelection) {
+	if (choice === preferredForm.value || pending.value) return;
+	await startSession(choice);
+}
+
+watch(
+	() => result.value,
+	async (nextResult) => {
+		if (nextResult) {
+			$lenis.start();
+			await nextTick();
+			if (resultSection.value) {
+				$lenis.scrollTo(resultSection.value, { duration: 1.0 });
+			}
+		}
+	},
+);
 
 onMounted(async () => {
 	$lenis.stop();
 	visible.value = true;
-
-	try {
-		question.value = await getNextQuestion({ user: [] });
-	} catch (error) {
-		console.error("Could not load initial question:", error);
-	}
+	await startSession();
 });
 
 const canStartQuestionnaire = computed(() => !!question.value && !started.value && !pending.value);
 
-const startQuestionnaire = () => {
+function startQuestionnaire() {
 	if (!canStartQuestionnaire.value || !questionSection.value) return;
 
 	started.value = true;
@@ -76,7 +89,22 @@ const startQuestionnaire = () => {
 			$lenis.stop();
 		},
 	});
-};
+}
+
+async function handleRestart() {
+	answer.value = "";
+	await startSession(preferredForm.value);
+	await nextTick();
+	if (questionSection.value) {
+		$lenis.start();
+		$lenis.scrollTo(questionSection.value, {
+			duration: 1.0,
+			onComplete: () => {
+				$lenis.stop();
+			},
+		});
+	}
+}
 
 onBeforeUnmount(() => {
 	$lenis.start();
@@ -84,7 +112,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<MainContent class="text-#252923">
+	<MainContent class="text-[#252923]">
 		<section class="relative min-h-screen overflow-hidden">
 			<div class="absolute inset-0 z-0">
 				<ClientOnly>
@@ -108,7 +136,7 @@ onBeforeUnmount(() => {
 				</h1>
 
 				<div
-					class="absolute left-1/2 top-[43%] w-full -translate-x-1/2 -translate-y-1/2 text-center font-['Bodoni_Moda',serif] text-[clamp(5.5rem,20vw,18rem)] font-extrabold leading-[0.8] tracking-[-0.095em] whitespace-nowrap"
+					class="absolute left-1/2 top-[43%] w-full -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center font-['Bodoni_Moda',serif] text-[clamp(5.5rem,20vw,18rem)] font-extrabold leading-[0.8] tracking-[-0.095em]"
 				>
 					DIALEKT
 				</div>
@@ -121,17 +149,42 @@ onBeforeUnmount(() => {
 				</h2>
 			</div>
 
-			<div class="absolute bottom-[20%] left-[7%] z-20 flex items-center pt-4">
+			<div
+				class="absolute bottom-[14%] left-[7%] z-20 flex flex-col items-start gap-3 pt-4 sm:bottom-[18%]"
+			>
+				<div class="flex items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
+					<button
+						v-for="opt in formOptions"
+						:key="opt.value"
+						type="button"
+						:disabled="pending"
+						class="border px-2.5 py-1 transition-colors"
+						:class="
+							preferredForm === opt.value
+								? 'border-[#252923] bg-[#252923] text-[#E5E7E7]'
+								: 'border-[#252923]/40 bg-[#E5E7E7]/70 text-[#252923] hover:border-[#252923]'
+						"
+						@click="selectForm(opt.value)"
+					>
+						{{ opt.label }}
+					</button>
+				</div>
+
 				<button
+					type="button"
+					:disabled="pending || !question"
+					class="group border border-[#252923] bg-[#E5E7E7]/70 px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] disabled:opacity-50 sm:text-sm"
 					@click="startQuestionnaire"
-					:disabled="pending"
-					class="group border border-[#252923] px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] disabled:opacity-50 sm:text-sm"
 				>
 					<span class="flex items-center gap-5">
 						JETZT STARTEN
-						<span class="transition-transform duration-300 group-hover:translate-x-1"> → </span>
+						<span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
 					</span>
 				</button>
+
+				<p v-if="errorMessage && !started" class="font-serif text-xs text-red-800">
+					{{ errorMessage }}
+				</p>
 			</div>
 		</section>
 
@@ -141,11 +194,21 @@ onBeforeUnmount(() => {
 			class="relative z-10 min-h-[100svh] w-full overflow-hidden bg-[#E5E7E7]"
 		>
 			<QuestionCard
-				:question="question"
-				:currentQuestion="answers.length + 1"
 				v-model:answer="answer"
-				@submit="submitAnswer"
+				:question="question"
+				:step="step"
+				:max-steps="maxSteps"
+				:pending="pending"
+				:progress="progress"
+				:last-answer="lastAnswer"
+				:error-message="errorMessage"
+				@submit="handleSubmit"
+				@skip="handleSkip"
 			/>
+		</section>
+
+		<section v-if="result" ref="resultSection" class="relative z-10 w-full bg-[#E5E7E7]">
+			<TwinResult :result="result" @restart="handleRestart" />
 		</section>
 	</MainContent>
 </template>
