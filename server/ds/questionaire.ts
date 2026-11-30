@@ -141,8 +141,8 @@ async function cleanFunction(file: number, id: number, answer: string): Promise<
 			{
 				role: "user",
 				content: `Ich gebe dir eine Frag und eine Antwort. Extrahiere aus der Antwort das von der Frage beschriebene Nomen oder Verb in Infinitivform.
-				Falls es sich um Dialekt handelt versuche Dialek beizubehalten.
-				Frage: "${question}}";
+				Falls es sich um Dialekt handelt, versuche Dialek beizubehalten.
+				Frage: "${question}";
 				Antwort: "${answer}"`,
 			},
 		],
