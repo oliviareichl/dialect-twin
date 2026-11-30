@@ -4,9 +4,13 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import { InfiniteSnakeTube } from "@/lib/infinite-snake-tube";
+
 const props = defineProps<{
 	modelName: string;
 }>();
+
+let snakeTube: InfiniteSnakeTube | null = null;
 
 interface DataSpot {
 	group: THREE.Group;
@@ -80,6 +84,7 @@ function resize() {
 	camera.updateProjectionMatrix();
 
 	renderer.setSize(width, height, false);
+	snakeTube?.updateViewport();
 }
 
 function loadModel(modelName: string) {
@@ -132,6 +137,7 @@ function loadModel(modelName: string) {
 
 			isLoading.value = false;
 			generateDataSpots(model, 5);
+			createBackgroundTubes();
 		},
 		(progress) => {
 			if (progress.total > 0) {
@@ -227,6 +233,7 @@ onMounted(() => {
 			currentModel.position.y = modelBasePosition.y + Math.sin(floatingTime) * floatingAmplitude;
 		}
 
+		animateDrawing(deltaTime);
 		animateDataSpots(clock.elapsedTime);
 
 		renderer.render(scene, camera);
@@ -239,6 +246,25 @@ onMounted(() => {
 	// Load only AFTER everything is initialized
 	loadModel(props.modelName);
 });
+
+function createBackgroundTubes() {
+	if (snakeTube) {
+		scene.remove(snakeTube.mesh);
+		snakeTube.dispose();
+		snakeTube = null;
+	}
+
+	// Preserves the original tube material, depth plane, and thickness while
+	// weaving infinitely across the entire viewport in wide sweeping angles.
+	snakeTube = new InfiniteSnakeTube(camera, {
+		color: "#8470ff",
+		roughness: 0.35,
+		metalness: 0.15,
+		renderOrder: 5,
+	});
+
+	scene.add(snakeTube.mesh);
+}
 
 function onMouseMove(event: MouseEvent) {
 	if (!canvasRef.value) return;
@@ -526,6 +552,10 @@ function animateDataSpots(time: number) {
 	});
 }
 
+function animateDrawing(deltaTime: number) {
+	snakeTube?.update(deltaTime);
+}
+
 onBeforeUnmount(() => {
 	initialized = false;
 	canvasRef.value?.removeEventListener("mousemove", onMouseMove);
@@ -533,6 +563,12 @@ onBeforeUnmount(() => {
 
 	cancelAnimationFrame(animationId);
 	window.removeEventListener("resize", resize);
+
+	if (snakeTube) {
+		scene.remove(snakeTube.mesh);
+		snakeTube.dispose();
+		snakeTube = null;
+	}
 
 	if (currentModel) {
 		scene.remove(currentModel);
