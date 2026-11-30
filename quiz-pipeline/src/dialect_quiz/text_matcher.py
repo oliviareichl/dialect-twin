@@ -1,4 +1,4 @@
-"""Dialect text normalization, Kölner Phonetik, Levenshtein, and order-invariant QuestionMatcher."""
+"""Dialect text normalization, Kölner Phonetik, Levenshtein, PMI alignment, and QuestionMatcher."""
 
 from __future__ import annotations
 
@@ -19,12 +19,37 @@ from .constants import (
     MULTI_ANSWER_SPLIT_RE,
     NA_CODE,
     PHON_WEIGHT,
+    PMI_WEIGHT,
     STR_SIM_CUTOFF,
 )
+from .pmi_align import PmiAlignmentModel
 
 _OUTER_PUNCT_RE = re.compile(r"^[^a-z0-9äöüß]+|[^a-z0-9äöüß]+$")
 _MULTI_SPACE_RE = re.compile(r"\s+")
 _NON_ASCII_LETTERS_RE = re.compile(r"[^a-z]")
+
+
+@dataclass(frozen=True)
+class SimilarityConfig:
+    lev_weight: float = LEV_WEIGHT
+    phon_weight: float = PHON_WEIGHT
+    pmi_weight: float = PMI_WEIGHT
+    pmi_model: PmiAlignmentModel | None = None
+
+    @classmethod
+    def from_pmi_weight(
+        cls,
+        pmi_weight: float = 0.0,
+        phon_ratio: float = 0.30,
+        pmi_model: PmiAlignmentModel | None = None,
+    ) -> SimilarityConfig:
+        """Construct normalized weights (lev + phon + pmi == 1.0)."""
+        w_pmi = float(pmi_weight) if pmi_model is not None else 0.0
+        w_pmi = max(0.0, min(1.0, w_pmi))
+        rem = 1.0 - w_pmi
+        w_phon = rem * max(0.0, min(1.0, float(phon_ratio)))
+        w_lev = rem - w_phon
+        return cls(lev_weight=w_lev, phon_weight=w_phon, pmi_weight=w_pmi, pmi_model=pmi_model)
 
 
 def normalize_dialect(raw: str | None) -> str:
@@ -105,13 +130,11 @@ def koelner_phonetik(text: str) -> str:
     if not codes:
         return ""
 
-    # Step 2: Collapse consecutive identical digits
     deduped: list[str] = [codes[0]]
     for digit in codes[1:]:
         if digit != deduped[-1]:
             deduped.append(digit)
 
-    # Step 3: Remove all '0' except leading '0' at position 0
     result = [deduped[0]] + [d for d in deduped[1:] if d != "0"]
     return "".join(result)
 
@@ -130,15 +153,27 @@ def blended_similarity(
     b: str,
     phon_a: str | None = None,
     phon_b: str | None = None,
+    sim_config: SimilarityConfig | None = None,
 ) -> float:
-    """Blended 0.70 orthographic Levenshtein + 0.30 Kölner Phonetik Levenshtein similarity."""
+    """Compute similarity combining Levenshtein, Kölner Phonetik, and optional PMI alignment."""
+    cfg = sim_config if sim_config is not None else SimilarityConfig()
     str_sim = normalized_levenshtein(a, b)
-    pa = koelner_phonetik(a) if phon_a is None else phon_a
-    pb = koelner_phonetik(b) if phon_b is None else phon_b
-    if not pa or not pb:
-        return str_sim
-    phon_sim = normalized_levenshtein(pa, pb)
-    return LEV_WEIGHT * str_sim + PHON_WEIGHT * phon_sim
+
+    w_pmi = cfg.pmi_weight if (cfg.pmi_weight > 0.0 and cfg.pmi_model is not None) else 0.0
+    pmi_sim = cfg.pmi_model.normalized_similarity(a, b) if (w_pmi > 0.0 and cfg.pmi_model is not None) else 0.0
+
+    w_lev = cfg.lev_weight
+    w_phon = cfg.phon_weight
+    if w_phon > 0.0:
+        pa = koelner_phonetik(a) if phon_a is None else phon_a
+        pb = koelner_phonetik(b) if phon_b is None else phon_b
+        if not pa or not pb:
+            # Redistribute phonetic weight to orthographic Levenshtein (preserves sum == 1.0)
+            return (w_lev + w_phon) * str_sim + w_pmi * pmi_sim
+        phon_sim = normalized_levenshtein(pa, pb)
+        return w_lev * str_sim + w_phon * phon_sim + w_pmi * pmi_sim
+
+    return w_lev * str_sim + w_pmi * pmi_sim
 
 
 def split_normalized_segments(raw: str | None) -> list[str]:
@@ -174,12 +209,14 @@ class QuestionMatcher:
         num_variants: int,
         exact_lookup: dict[str, int],
         fuzzy_entries: list[FuzzyEntry],
+        sim_config: SimilarityConfig | None = None,
     ) -> None:
         self.num_variants = num_variants
         self.ambig_index = num_variants
         self.unrec_index = num_variants + 1
         self.exact_lookup = exact_lookup
         self.fuzzy_entries = fuzzy_entries
+        self.sim_config = sim_config if sim_config is not None else SimilarityConfig()
 
     @classmethod
     def fit(
@@ -189,6 +226,7 @@ class QuestionMatcher:
         num_variants: int,
         linguist_overrides: dict[str, int] | None = None,
         min_fuzzy_freq: int = MIN_FUZZY_FREQUENCY,
+        sim_config: SimilarityConfig | None = None,
     ) -> QuestionMatcher:
         """Fit exact_lookup and fuzzy_entries strictly from provided labeled records."""
         overrides_norm: dict[str, int] = {}
@@ -198,7 +236,6 @@ class QuestionMatcher:
                 if kn and 0 <= v < num_variants:
                     overrides_norm[kn] = v
 
-        # Track variants and frequencies per normalized spelling
         spelling_variants: dict[str, set[int]] = defaultdict(set)
         spelling_freq: Counter[tuple[str, int]] = Counter()
 
@@ -208,7 +245,6 @@ class QuestionMatcher:
             segs = split_normalized_segments(raw)
             if not segs:
                 continue
-            # Only index single-segment forms directly, or multi-segment forms whose whole normalized text is labeled
             if len(segs) == 1:
                 norm = segs[0]
                 spelling_variants[norm].add(v)
@@ -228,11 +264,9 @@ class QuestionMatcher:
             else:
                 exact_lookup[norm] = HOMOGRAPH_SENTINEL
 
-        # Ensure linguist overrides are always indexed even if unobserved in raw_texts
         for norm, v in overrides_norm.items():
             exact_lookup[norm] = v
 
-        # Build fuzzy entries: freq >= min_fuzzy_freq OR in linguist_overrides; exclude homographs
         fuzzy_entries: list[FuzzyEntry] = []
         seen_fuzzy: set[tuple[str, int]] = set()
 
@@ -257,26 +291,21 @@ class QuestionMatcher:
             num_variants=num_variants,
             exact_lookup=exact_lookup,
             fuzzy_entries=fuzzy_entries,
+            sim_config=sim_config,
         )
 
     def match(self, raw_input: str | None) -> tuple[int, bool]:
-        """Match a free-text dialect input to (outcome_idx, used_exact_lookup).
-
-        Returns outcome in {0..V-1, AMBIG=V, UNREC=V+1}.
-        Strictly order-invariant across multi-answer segments.
-        """
+        """Match a free-text dialect input to (outcome_idx, used_exact_lookup)."""
         full_norm = normalize_dialect(raw_input)
         if not full_norm:
             return (self.unrec_index, False)
 
-        # Full-string exact lookup
         if full_norm in self.exact_lookup:
             hit = self.exact_lookup[full_norm]
             if hit >= 0:
                 return (hit, True)
             return (self.ambig_index, True)
 
-        # Multi-answer order-invariant resolution
         segments = split_normalized_segments(raw_input)
         if not segments:
             return (self.unrec_index, False)
@@ -285,6 +314,7 @@ class QuestionMatcher:
 
         scores = [0.0] * self.num_variants
         ambig_exact_hit = False
+        cfg = self.sim_config
 
         for seg in segments:
             if seg in self.exact_lookup:
@@ -300,11 +330,13 @@ class QuestionMatcher:
                     str_sim = normalized_levenshtein(seg, entry.spelling)
                     if str_sim < STR_SIM_CUTOFF:
                         continue
-                    if not seg_phon or not entry.phonetic:
-                        blended = str_sim
-                    else:
-                        phon_sim = normalized_levenshtein(seg_phon, entry.phonetic)
-                        blended = LEV_WEIGHT * str_sim + PHON_WEIGHT * phon_sim
+                    blended = blended_similarity(
+                        seg,
+                        entry.spelling,
+                        phon_a=seg_phon,
+                        phon_b=entry.phonetic,
+                        sim_config=cfg,
+                    )
                     if blended > scores[entry.variant_idx]:
                         scores[entry.variant_idx] = blended
 
@@ -314,7 +346,6 @@ class QuestionMatcher:
         if self.num_variants == 0:
             return (self.unrec_index, False)
 
-        # Find best and runner-up scores
         best_idx = 0
         s1 = -1.0
         s2 = -1.0

@@ -16,7 +16,7 @@ from .constants import (
     NA_CODE,
     PROB_TOL,
 )
-from .text_matcher import QuestionMatcher
+from .text_matcher import QuestionMatcher, SimilarityConfig
 
 
 @dataclass
@@ -68,6 +68,7 @@ def fit_matcher_channel(
     linguist_overrides: dict[str, int] | None = None,
     n_folds: int = 5,
     seed: int = 42,
+    sim_config: SimilarityConfig | None = None,
 ) -> MatcherChannelStats:
     """Calibrate M_q, f_q, u_q, m_q via inner participant-stratified 5-fold OOF replay.
 
@@ -84,7 +85,6 @@ def fit_matcher_channel(
     if num_variants <= 0:
         raise ValueError("num_variants must be >= 1")
 
-    # Counts matrix over recognized outcomes (V x V)
     conf = np.zeros((num_variants, num_variants), dtype=np.float64)
     n_ambig = 0
     n_unrec = 0
@@ -100,7 +100,11 @@ def fit_matcher_channel(
             tr_texts = [t for t, f in zip(valid_texts, fold_ids) if f != fold]
             tr_labels = [y for y, f in zip(valid_labels, fold_ids) if f != fold]
             matcher = QuestionMatcher.fit(
-                tr_texts, tr_labels, num_variants, linguist_overrides=linguist_overrides
+                tr_texts,
+                tr_labels,
+                num_variants,
+                linguist_overrides=linguist_overrides,
+                sim_config=sim_config,
             )
 
             for raw, true_v, f in zip(valid_texts, valid_labels, fold_ids):
@@ -120,7 +124,6 @@ def fit_matcher_channel(
                     if obs_y == true_v:
                         n_rec_correct += 1
 
-    # Pooled neutral rates u_q (UNREC) and m_q (AMBIG)
     if n_valid > 0:
         u_q = n_unrec / n_valid
         m_q = 0.0 if num_variants == 1 else (n_ambig / n_valid)
@@ -134,7 +137,6 @@ def fit_matcher_channel(
         u_q *= scale
         m_q *= scale
 
-    # V-invariant Dirichlet smoothing on recognized confusion matrix M_tilde (V x V)
     if num_variants == 1:
         m_tilde = np.array([[1.0]], dtype=np.float64)
     else:
@@ -144,14 +146,12 @@ def fit_matcher_channel(
         smoothed = conf + prior
         m_tilde = smoothed / smoothed.sum(axis=1, keepdims=True)
 
-    # Assemble M_q (V x (V + 2)): canonical cols scaled by (1 - u_q - m_q), constant AMBIG & UNREC cols
     rec_mass = 1.0 - u_q - m_q
     m_q_mat = np.empty((num_variants, num_variants + 2), dtype=np.float64)
     m_q_mat[:, :num_variants] = rec_mass * m_tilde
     m_q_mat[:, num_variants] = m_q
     m_q_mat[:, num_variants + 1] = u_q
 
-    # Smoothed floored variant frequency prior f_q (stays strictly positive even if a variant has 0 counts)
     counts = np.bincount(valid_labels, minlength=num_variants).astype(np.float64)
     f_raw = (counts + FREQ_SMOOTHING_ALPHA) / (counts.sum() + FREQ_SMOOTHING_ALPHA * num_variants)
     floor_val = min(FREQ_FLOOR_BASE, 0.5 / num_variants)
@@ -212,7 +212,6 @@ def compose_channel_matrix(
     )
     C_q = B_q @ M_q
 
-    # Re-pin constant neutral columns and renormalize canonical columns to prevent float drift
     rec_mass = 1.0 - u_q - m_q
     canon = C_q[:, :num_variants]
     canon_sums = canon.sum(axis=1, keepdims=True)

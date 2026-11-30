@@ -15,6 +15,7 @@ from .geography import (
     parse_birth_decade,
     sanitize_dialect_name,
     sanitize_ort,
+    sanitize_plz,
 )
 from .sentence_extract import extract_sentence_verb, make_single_word_prompt
 
@@ -42,6 +43,7 @@ class ParticipantMeta:
     anon_code: str  # Keyed HMAC alias
     bundesland: str
     ort: str | None
+    plz: str | None
     dialect_name: str | None
     birth_decade: str | None
 
@@ -195,6 +197,7 @@ def load_form_survey(
             sanitized_pii_rows += 1
 
         bundesland = map_plz_to_bundesland(plz_raw, ort_raw)
+        plz = sanitize_plz(plz_raw)
         ort = sanitize_ort(ort_raw)
         dialect_name = sanitize_dialect_name(dname_raw)
         birth_decade = parse_birth_decade(year_raw)
@@ -218,6 +221,7 @@ def load_form_survey(
                 anon_code=make_anon_code(form, source_id, secret_key),
                 bundesland=bundesland,
                 ort=ort,
+                plz=plz,
                 dialect_name=dialect_name,
                 birth_decade=birth_decade,
             )

@@ -1,4 +1,4 @@
-"""Reference Bayesian adaptive quiz engine (neutral-NA update, O(N+VK) EIG, stopping rules)."""
+"""Reference Bayesian adaptive quiz engine (tempered neutral-NA update, O(N+VK) EIG, stopping rules)."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from .constants import (
     REGION_CONVERGED_MAX_ENTROPY,
     REGION_CONVERGED_MAX_IG,
     REGION_CONVERGED_MIN_STEPS,
+    TWIN_CONVERGED_MAX_REG_ENTROPY,
     TWIN_CONVERGED_RATIO,
     TWIN_CONVERGED_TOP_PROB,
     fnv1a_32,
@@ -50,12 +51,14 @@ def update_posterior(
     x_col: np.ndarray,
     C_q: np.ndarray,
     y: int,
+    temperature: float = 1.0,
 ) -> tuple[np.ndarray, bool]:
-    """Perform exact neutral-NA Bayesian update.
+    """Perform exact neutral-NA Bayesian update with optional posterior tempering (1/T).
 
     Returns (updated_p, was_recognized_update).
     - AMBIG (V) or UNREC (V+1) -> bit-for-bit no-op.
     - NA participants (x_col == 255) preserve exact pre-update probability p[i].
+    - temperature > 1.0 counteracts Naive Bayes overconfidence on correlated dialect items.
     """
     V = C_q.shape[0]
     if y >= V or y < 0:
@@ -69,6 +72,9 @@ def update_posterior(
     col_L = C_q[:, y]
     ans_variants = x_col[answered_mask]
     lik_ans = col_L[ans_variants]
+    if temperature != 1.0:
+        lik_ans = np.power(lik_ans, 1.0 / temperature)
+
     weighted_lik = p[answered_mask] * lik_ans
     L_ans_sum = float(weighted_lik.sum())
     L_ans_bar = L_ans_sum / W_ans
@@ -76,7 +82,6 @@ def update_posterior(
     if L_ans_bar <= PROB_TOL or L_ans_sum <= PROB_TOL:
         return (p.copy(), False)
 
-    # Exact neutral-NA update: rescale answered subset back to W_ans, leave NA untouched
     p_next = p.copy()
     p_next[answered_mask] = weighted_lik * (W_ans / L_ans_sum)
     total = float(p_next.sum())
@@ -153,13 +158,7 @@ def rank_live_top_twins(
     top_k: int = 3,
     tol: float = PROB_TOL,
 ) -> list[int]:
-    """Sort candidates by probability descending with deterministic tie-breaking within `tol`.
-
-    Disjoint tie groups relative to each group's highest probability are ordered by:
-    1) answered_count descending
-    2) fnv1a_32(f"{answers_sig}|{anon_code}") ascending
-    3) anon_code ascending
-    """
+    """Sort candidates by probability descending with deterministic FNV-1a tie-breaking."""
     n = len(p)
     if n == 0:
         return []
@@ -186,6 +185,34 @@ def rank_live_top_twins(
 
 
 @dataclass(frozen=True)
+class StoppingParams:
+    max_steps: int = MAX_STEPS
+    min_early_stop_steps: int = MIN_EARLY_STOP_STEPS
+    min_early_stop_recognized: int = MIN_EARLY_STOP_RECOGNIZED
+    low_marginal_ig_bits: float = LOW_MARGINAL_IG_BITS
+    twin_converged_top_prob: float = TWIN_CONVERGED_TOP_PROB
+    twin_converged_ratio: float = TWIN_CONVERGED_RATIO
+    twin_converged_max_reg_entropy: float = TWIN_CONVERGED_MAX_REG_ENTROPY
+    region_converged_min_steps: int = REGION_CONVERGED_MIN_STEPS
+    region_converged_max_entropy: float = REGION_CONVERGED_MAX_ENTROPY
+    region_converged_max_ig: float = REGION_CONVERGED_MAX_IG
+
+    def to_bundle_dict(self) -> dict[str, float | int]:
+        return {
+            "maxSteps": self.max_steps,
+            "minEarlyStopSteps": self.min_early_stop_steps,
+            "minEarlyStopRecognized": self.min_early_stop_recognized,
+            "lowMarginalIgBits": self.low_marginal_ig_bits,
+            "twinConvergedTopProb": self.twin_converged_top_prob,
+            "twinConvergedRatio": self.twin_converged_ratio,
+            "twinConvergedMaxRegEntropy": self.twin_converged_max_reg_entropy,
+            "regionConvergedMinSteps": self.region_converged_min_steps,
+            "regionConvergedMaxEntropy": self.region_converged_max_entropy,
+            "regionConvergedMaxIg": self.region_converged_max_ig,
+        }
+
+
+@dataclass(frozen=True)
 class StopDecision:
     should_stop: bool
     stop_reason: str | None
@@ -202,8 +229,12 @@ def evaluate_stopping(
     max_ig: float,
     regional_dist: dict[str, float],
     max_steps: int = MAX_STEPS,
+    params: StoppingParams | None = None,
 ) -> StopDecision:
-    """Evaluate terminal quiz stopping rules and global insufficient_signal override."""
+    """Evaluate terminal quiz stopping rules (with regional-entropy guard) and insufficient_signal override."""
+    sp = params if params is not None else StoppingParams(max_steps=max_steps)
+    eff_max_steps = sp.max_steps if params is not None else max_steps
+
     n = len(p)
     max_ent = math.log2(n) if n > 1 else 1.0
     h_t = entropy_bits(p)
@@ -211,7 +242,6 @@ def evaluate_stopping(
     reg_probs = np.array(list(regional_dist.values()), dtype=np.float64)
     regional_entropy = entropy_bits(reg_probs)
 
-    # Top-2 actual probabilities before tie-breaking
     if n >= 2:
         part = np.partition(p, -2)
         top_prob = float(part[-1])
@@ -224,19 +254,23 @@ def evaluate_stopping(
         runner_up = 0.0
 
     reason: str | None = None
-    if steps >= max_steps:
+    if steps >= eff_max_steps:
         reason = "max_steps"
     elif not has_unasked:
         reason = "no_more_questions"
-    elif steps >= MIN_EARLY_STOP_STEPS and recognized_count >= MIN_EARLY_STOP_RECOGNIZED:
-        if max_ig < LOW_MARGINAL_IG_BITS:
+    elif steps >= sp.min_early_stop_steps and recognized_count >= sp.min_early_stop_recognized:
+        if max_ig < sp.low_marginal_ig_bits:
             reason = "low_marginal_ig"
-        elif top_prob >= TWIN_CONVERGED_TOP_PROB and top_prob >= TWIN_CONVERGED_RATIO * runner_up:
+        elif (
+            top_prob >= sp.twin_converged_top_prob
+            and top_prob >= sp.twin_converged_ratio * runner_up
+            and regional_entropy <= sp.twin_converged_max_reg_entropy
+        ):
             reason = "twin_converged"
         elif (
-            steps >= REGION_CONVERGED_MIN_STEPS
-            and regional_entropy <= REGION_CONVERGED_MAX_ENTROPY
-            and max_ig < REGION_CONVERGED_MAX_IG
+            steps >= sp.region_converged_min_steps
+            and regional_entropy <= sp.region_converged_max_entropy
+            and max_ig < sp.region_converged_max_ig
         ):
             reason = "region_converged"
 
@@ -249,7 +283,6 @@ def evaluate_stopping(
             regional_entropy=regional_entropy,
         )
 
-    # Global precedence override on EVERY terminal path
     if recognized_count == 0 or entropy_reduction < INSUFFICIENT_ENTROPY_REDUCTION:
         return StopDecision(
             should_stop=True,

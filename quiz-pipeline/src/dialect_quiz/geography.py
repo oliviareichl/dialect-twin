@@ -130,6 +130,16 @@ def map_plz_to_bundesland(plz: str | None, ort: str | None = None) -> str:
     return "Unbekannt"
 
 
+def sanitize_plz(raw_plz: str | None) -> str | None:
+    """Return a clean 4-digit Austrian PLZ or None if missing, non-numeric, or PII-like."""
+    text = (raw_plz or "").strip()
+    if not text or is_suspicious_pii(text):
+        return None
+    if not _FOUR_DIGIT_PLZ_RE.match(text):
+        return None
+    return text
+
+
 def sanitize_ort(raw_ort: str | None) -> str | None:
     """Return a clean locality name or None if empty, numeric, or PII-like."""
     text = re.sub(r"\s+", " ", (raw_ort or "").strip())
