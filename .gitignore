@@ -35,3 +35,11 @@ dist
 /playwright/.cache/
 /playwright-report/
 /test-results/
+
+# python (quiz-pipeline)
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+quiz-pipeline/output/
