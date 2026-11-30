@@ -92,10 +92,8 @@ useHead({
 			{{ t("DefaultLayout.skip-to-main-content") }}
 		</SkipLink>
 
-		<AppHeader />
 		<ErrorBoundary>
 			<slot />
 		</ErrorBoundary>
-		<AppFooter />
 	</div>
 </template>

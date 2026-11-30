@@ -214,8 +214,6 @@ onMounted(() => {
 			currentModel.position.y = modelBasePosition.y + Math.sin(floatingTime) * floatingAmplitude;
 		}
 
-		console.log(currentModel?.position.y, floatingAmplitude);
-
 		renderer.render(scene, camera);
 
 		animationId = requestAnimationFrame(tick);
