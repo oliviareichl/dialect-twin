@@ -100,7 +100,7 @@ async function formatRow(file: number, id: number, row: Row): Promise<Question> 
 
 // TODO intelligent question selection
 // user: user supplied answers
-export async function nextQuestion(user: Answer[]) {
+export async function nextQuestion(user: Answer[]): Promise<Question | Result | {}> {
 	// get dataset from loader
 	const dataset = await getDataset();
 	// Fragebogen 1 or Fragebogen 2
@@ -117,6 +117,9 @@ export async function nextQuestion(user: Answer[]) {
 			cleaned_user_answer = await cleanFunction(lastAnswer.fb, lastAnswer.id, lastAnswer.text);
 		}
 	}
+
+	// calculate dialect twin
+	// IF - dialect twin found return Result
 
 	// HACK: for debugging random selection
 	const id = Math.floor(Math.random() * dataset[filename]?.length);
