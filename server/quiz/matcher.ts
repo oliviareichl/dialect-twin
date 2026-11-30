@@ -1,14 +1,16 @@
 /**
  * Pure TypeScript dialect text normalization, Postel (1969) Kölner Phonetik, code-point
- * Levenshtein, FNV-1a, and order-invariant multi-answer matcher.
+ * Levenshtein, Wieling et al. (2012) PMI-weighted Needleman-Wunsch alignment, FNV-1a, and
+ * order-invariant multi-answer matcher.
  *
- * Mirrors `quiz-pipeline/src/dialect_quiz/text_matcher.py` bit-for-bit.
+ * Mirrors `quiz-pipeline/src/dialect_quiz/text_matcher.py` and `pmi_align.py` bit-for-bit.
  */
 
 export const NA_CODE = 255;
 export const HOMOGRAPH_SENTINEL = -1;
 export const LEV_WEIGHT = 0.7;
 export const PHON_WEIGHT = 0.3;
+export const PMI_WEIGHT = 0.0;
 export const STR_SIM_CUTOFF = 0.4;
 export const MIN_MATCH_SCORE = 0.55;
 export const AMBIG_MARGIN = 0.05;
@@ -40,6 +42,31 @@ export interface FuzzySpellingEntry {
 	v: number;
 }
 
+export interface PmiModelJSON {
+	alphabet: string[];
+	costs: number[][];
+	defaultCost: number;
+}
+
+export interface CompiledPmiModel {
+	alphabet: string[];
+	charToIdx: Map<string, number>;
+	gapIdx: number;
+	costs: number[][];
+	defaultCost: number;
+}
+
+export interface SimilarityWeights {
+	lev: number;
+	phon: number;
+	pmi: number;
+}
+
+export interface SimilarityConfig {
+	weights: SimilarityWeights;
+	pmiModel: CompiledPmiModel | null;
+}
+
 export interface MatcherData {
 	V: number;
 	ambigIndex: number;
@@ -51,6 +78,102 @@ export interface MatcherData {
 export interface MatchResult {
 	outcome: number;
 	usedExact: boolean;
+}
+
+export const DEFAULT_SIMILARITY_CONFIG: SimilarityConfig = {
+	weights: { lev: LEV_WEIGHT, phon: PHON_WEIGHT, pmi: PMI_WEIGHT },
+	pmiModel: null,
+};
+
+export function compilePmiModel(raw: PmiModelJSON): CompiledPmiModel {
+	const charToIdx = new Map<string, number>();
+	for (let i = 0; i < raw.alphabet.length; i++) {
+		charToIdx.set(raw.alphabet[i]!, i);
+	}
+	return {
+		alphabet: raw.alphabet,
+		charToIdx,
+		gapIdx: raw.alphabet.length,
+		costs: raw.costs,
+		defaultCost: raw.defaultCost,
+	};
+}
+
+export function pmiDistance(a: string, b: string, model: CompiledPmiModel): number {
+	if (a === b) return 0;
+	const ca = Array.from(a);
+	const cb = Array.from(b);
+	const lenA = ca.length;
+	const lenB = cb.length;
+	if (lenA === 0 && lenB === 0) return 0;
+
+	const { charToIdx, costs, gapIdx, defaultCost } = model;
+	const idxA = new Int32Array(lenA);
+	const idxB = new Int32Array(lenB);
+	const gapA = new Float64Array(lenA);
+	const gapB = new Float64Array(lenB);
+
+	for (let i = 0; i < lenA; i++) {
+		const ix = charToIdx.get(ca[i]!) ?? -1;
+		idxA[i] = ix;
+		gapA[i] = ix >= 0 ? costs[ix]![gapIdx]! : defaultCost;
+	}
+	for (let j = 0; j < lenB; j++) {
+		const ix = charToIdx.get(cb[j]!) ?? -1;
+		idxB[j] = ix;
+		gapB[j] = ix >= 0 ? costs[ix]![gapIdx]! : defaultCost;
+	}
+
+	if (lenA === 0) {
+		let sum = 0;
+		for (let j = 0; j < lenB; j++) sum += gapB[j]!;
+		return sum;
+	}
+	if (lenB === 0) {
+		let sum = 0;
+		for (let i = 0; i < lenA; i++) sum += gapA[i]!;
+		return sum;
+	}
+
+	let prev = new Float64Array(lenB + 1);
+	let curr = new Float64Array(lenB + 1);
+	for (let j = 1; j <= lenB; j++) {
+		prev[j] = prev[j - 1]! + gapB[j - 1]!;
+	}
+
+	for (let i = 1; i <= lenA; i++) {
+		const ia = idxA[i - 1]!;
+		const chA = ca[i - 1]!;
+		const ga = gapA[i - 1]!;
+		const rowA = ia >= 0 ? costs[ia]! : null;
+		curr[0] = prev[0]! + ga;
+		for (let j = 1; j <= lenB; j++) {
+			let sub: number;
+			if (chA === cb[j - 1]!) {
+				sub = 0;
+			} else if (rowA !== null && idxB[j - 1]! >= 0) {
+				sub = rowA[idxB[j - 1]!]!;
+			} else {
+				sub = defaultCost;
+			}
+			const delC = prev[j]! + ga;
+			const insC = curr[j - 1]! + gapB[j - 1]!;
+			const subC = prev[j - 1]! + sub;
+			curr[j] = delC <= insC ? (delC <= subC ? delC : subC) : insC <= subC ? insC : subC;
+		}
+		const tmp = prev;
+		prev = curr;
+		curr = tmp;
+	}
+
+	return prev[lenB]!;
+}
+
+export function pmiNormalizedSimilarity(a: string, b: string, model: CompiledPmiModel): number {
+	const maxLen = Math.max(Array.from(a).length, Array.from(b).length);
+	if (maxLen === 0) return 0;
+	const sim = 1 - pmiDistance(a, b, model) / maxLen;
+	return sim < 0 ? 0 : sim > 1 ? 1 : sim;
 }
 
 export function fnv1a32(text: string): number {
@@ -203,6 +326,7 @@ export function splitNormalizedSegments(raw: string | null | undefined): string[
 export function matchQuestion(
 	matcher: MatcherData,
 	rawInput: string | null | undefined,
+	simConfig: SimilarityConfig = DEFAULT_SIMILARITY_CONFIG,
 ): MatchResult {
 	const fullNorm = normalizeDialect(rawInput);
 	if (!fullNorm) {
@@ -227,6 +351,8 @@ export function matchQuestion(
 
 	const scores = new Float64Array(matcher.V);
 	let ambigExactHit = false;
+	const { lev: wLev, phon: wPhon, pmi: rawWPmi } = simConfig.weights;
+	const wPmi = rawWPmi > 0 && simConfig.pmiModel !== null ? rawWPmi : 0;
 
 	for (const seg of segments) {
 		if (Object.hasOwn(matcher.exactLookup, seg)) {
@@ -239,14 +365,28 @@ export function matchQuestion(
 				ambigExactHit = true;
 			}
 		} else {
-			const segPhon = koelnerPhonetik(seg);
+			const segPhon = wPhon > 0 ? koelnerPhonetik(seg) : "";
 			for (const entry of matcher.fuzzySpellings) {
 				const strSim = normalizedLevenshtein(seg, entry.s);
 				if (strSim < STR_SIM_CUTOFF) continue;
-				const blended =
-					!segPhon || !entry.p
-						? strSim
-						: LEV_WEIGHT * strSim + PHON_WEIGHT * normalizedLevenshtein(segPhon, entry.p);
+
+				const pmiSim =
+					wPmi > 0 && simConfig.pmiModel !== null
+						? pmiNormalizedSimilarity(seg, entry.s, simConfig.pmiModel)
+						: 0;
+
+				let blended: number;
+				if (wPhon > 0) {
+					if (!segPhon || !entry.p) {
+						blended = (wLev + wPhon) * strSim + wPmi * pmiSim;
+					} else {
+						blended =
+							wLev * strSim + wPhon * normalizedLevenshtein(segPhon, entry.p) + wPmi * pmiSim;
+					}
+				} else {
+					blended = wLev * strSim + wPmi * pmiSim;
+				}
+
 				if (blended > scores[entry.v]!) {
 					scores[entry.v] = blended;
 				}

@@ -3,26 +3,60 @@
  *
  * Mirrors `quiz-pipeline/src/dialect_quiz/engine.py` bit-for-bit:
  *
- * - Neutral-NA Bayesian posterior update
+ * - Tempered neutral-NA Bayesian posterior update (1/T)
  * - O(N + V*K) Expected Information Gain selector
- * - Stopping rules with global insufficient_signal override
+ * - Region-guarded stopping rules with global insufficient_signal override
  * - Deterministic FNV-1a tie-breaking
  */
 
-import { fnv1a32, matchQuestion, type MatcherData, NA_CODE } from "./matcher.ts";
+import {
+	DEFAULT_SIMILARITY_CONFIG,
+	fnv1a32,
+	matchQuestion,
+	type MatcherData,
+	NA_CODE,
+	type SimilarityConfig,
+} from "./matcher.ts";
 
 export const MAX_STEPS = 10;
-export const MIN_EARLY_STOP_STEPS = 5;
+export const MIN_EARLY_STOP_STEPS = 6;
 export const MIN_EARLY_STOP_RECOGNIZED = 3;
 export const LOW_MARGINAL_IG_BITS = 0.02;
-export const TWIN_CONVERGED_TOP_PROB = 0.5;
-export const TWIN_CONVERGED_RATIO = 2.0;
+export const TWIN_CONVERGED_TOP_PROB = 0.65;
+export const TWIN_CONVERGED_RATIO = 2.5;
+export const TWIN_CONVERGED_MAX_REG_ENTROPY = 0.65;
 export const REGION_CONVERGED_MIN_STEPS = 7;
 export const REGION_CONVERGED_MAX_ENTROPY = 0.35;
 export const REGION_CONVERGED_MAX_IG = 0.2;
 export const INSUFFICIENT_ENTROPY_REDUCTION = 0.01;
 export const PROB_TOL = 1e-12;
 export const XLOG2_EPS = 1e-15;
+
+export interface StoppingParams {
+	maxSteps: number;
+	minEarlyStopSteps: number;
+	minEarlyStopRecognized: number;
+	lowMarginalIgBits: number;
+	twinConvergedTopProb: number;
+	twinConvergedRatio: number;
+	twinConvergedMaxRegEntropy: number;
+	regionConvergedMinSteps: number;
+	regionConvergedMaxEntropy: number;
+	regionConvergedMaxIg: number;
+}
+
+export const DEFAULT_STOPPING_PARAMS: StoppingParams = {
+	maxSteps: MAX_STEPS,
+	minEarlyStopSteps: MIN_EARLY_STOP_STEPS,
+	minEarlyStopRecognized: MIN_EARLY_STOP_RECOGNIZED,
+	lowMarginalIgBits: LOW_MARGINAL_IG_BITS,
+	twinConvergedTopProb: TWIN_CONVERGED_TOP_PROB,
+	twinConvergedRatio: TWIN_CONVERGED_RATIO,
+	twinConvergedMaxRegEntropy: TWIN_CONVERGED_MAX_REG_ENTROPY,
+	regionConvergedMinSteps: REGION_CONVERGED_MIN_STEPS,
+	regionConvergedMaxEntropy: REGION_CONVERGED_MAX_ENTROPY,
+	regionConvergedMaxIg: REGION_CONVERGED_MAX_IG,
+};
 
 export interface SignatureWord {
 	questionId: string;
@@ -40,6 +74,7 @@ export interface BundleQuestion extends MatcherData {
 	rawText: string;
 	image: string;
 	isSentencePrompt: boolean;
+	selectedTau?: number;
 	variants: string[];
 	C: number[][];
 	diagnostics: {
@@ -56,6 +91,9 @@ export interface BundleParticipant {
 	anonCode: string;
 	bundesland: string;
 	ort: string | null;
+	plz?: string | null;
+	lat?: number | null;
+	lon?: number | null;
 	dialectName: string | null;
 	birthDecade: string | null;
 	answeredCount: number;
@@ -80,6 +118,12 @@ export interface LoadedFormBundle {
 	answers: Uint8Array;
 	/** Precomputed H(C_q[v, :]) in bits for each question q and variant v */
 	rowEntropies: Float64Array[];
+	/** Posterior tempering parameter T >= 1.0 */
+	temperature: number;
+	/** Learned similarity weights & optional Wieling (2012) PMI alignment cost matrix */
+	similarityConfig: SimilarityConfig;
+	/** Stopping rule parameters from manifest */
+	stoppingParams: StoppingParams;
 }
 
 export interface HistoryItem {
@@ -123,6 +167,9 @@ export interface RankedTwin {
 	probability: number;
 	bundesland: string;
 	ort: string | null;
+	plz: string | null;
+	lat: number | null;
+	lon: number | null;
 	dialectName: string | null;
 	birthDecade: string | null;
 	answeredCount: number;
@@ -178,6 +225,7 @@ export function updatePosterior(
 	qIdx: number,
 	C: number[][],
 	y: number,
+	temperature = 1.0,
 ): { posterior: Float64Array; wasRecognized: boolean } {
 	const V = C.length;
 	if (y < 0 || y >= V) {
@@ -197,10 +245,14 @@ export function updatePosterior(
 
 	const weighted = new Float64Array(n);
 	let lAnsSum = 0;
+	const invTemp = temperature !== 1.0 ? 1.0 / temperature : 1.0;
+
 	for (let i = 0; i < n; i++) {
 		const v = answers[i * nQuestions + qIdx]!;
 		if (v !== NA_CODE) {
-			const wl = p[i]! * C[v]![y]!;
+			const rawLik = C[v]![y]!;
+			const lik = invTemp !== 1.0 ? Math.pow(rawLik, invTemp) : rawLik;
+			const wl = p[i]! * lik;
 			weighted[i] = wl;
 			lAnsSum += wl;
 		}
@@ -355,7 +407,7 @@ export function evaluateStopping(
 	hasUnasked: boolean,
 	maxIg: number,
 	regionalDist: Record<string, number>,
-	maxSteps = MAX_STEPS,
+	params: StoppingParams = DEFAULT_STOPPING_PARAMS,
 ): StopDecision {
 	const n = p.length;
 	const maxEnt = n > 1 ? Math.log2(n) : 1;
@@ -376,19 +428,26 @@ export function evaluateStopping(
 	}
 
 	let reason: StopReason | null = null;
-	if (steps >= maxSteps) {
+	if (steps >= params.maxSteps) {
 		reason = "max_steps";
 	} else if (!hasUnasked) {
 		reason = "no_more_questions";
-	} else if (steps >= MIN_EARLY_STOP_STEPS && recognizedCount >= MIN_EARLY_STOP_RECOGNIZED) {
-		if (maxIg < LOW_MARGINAL_IG_BITS) {
+	} else if (
+		steps >= params.minEarlyStopSteps &&
+		recognizedCount >= params.minEarlyStopRecognized
+	) {
+		if (maxIg < params.lowMarginalIgBits) {
 			reason = "low_marginal_ig";
-		} else if (topProb >= TWIN_CONVERGED_TOP_PROB && topProb >= TWIN_CONVERGED_RATIO * runnerUp) {
+		} else if (
+			topProb >= params.twinConvergedTopProb &&
+			topProb >= params.twinConvergedRatio * runnerUp &&
+			regionalEntropy <= params.twinConvergedMaxRegEntropy
+		) {
 			reason = "twin_converged";
 		} else if (
-			steps >= REGION_CONVERGED_MIN_STEPS &&
-			regionalEntropy <= REGION_CONVERGED_MAX_ENTROPY &&
-			maxIg < REGION_CONVERGED_MAX_IG
+			steps >= params.regionConvergedMinSteps &&
+			regionalEntropy <= params.regionConvergedMaxEntropy &&
+			maxIg < params.regionConvergedMaxIg
 		) {
 			reason = "region_converged";
 		}
@@ -426,12 +485,16 @@ export function evaluateStopping(
 export function replaySession(
 	bundle: LoadedFormBundle,
 	history: HistoryItem[],
-	maxSteps = MAX_STEPS,
+	overrideStoppingParams?: StoppingParams,
 ): ReplayResult {
 	const n = bundle.participants.length;
 	const nQuestions = bundle.questions.length;
 	let p: Float64Array = new Float64Array(n);
 	p.fill(1 / n);
+
+	const simConfig = bundle.similarityConfig ?? DEFAULT_SIMILARITY_CONFIG;
+	const temperature = bundle.temperature ?? 1.0;
+	const stoppingParams = overrideStoppingParams ?? bundle.stoppingParams ?? DEFAULT_STOPPING_PARAMS;
 
 	const asked = new Set<number>();
 	const sigParts: string[] = [];
@@ -465,10 +528,18 @@ export function replaySession(
 			continue;
 		}
 
-		const match = matchQuestion(q, cleanedText);
+		const match = matchQuestion(q, cleanedText, simConfig);
 		sigParts.push(`${q.id}:${match.outcome}`);
 
-		const updated = updatePosterior(p, bundle.answers, nQuestions, qIdx, q.C, match.outcome);
+		const updated = updatePosterior(
+			p,
+			bundle.answers,
+			nQuestions,
+			qIdx,
+			q.C,
+			match.outcome,
+			temperature,
+		);
 		p = updated.posterior;
 		if (updated.wasRecognized) {
 			recognizedCount++;
@@ -494,7 +565,6 @@ export function replaySession(
 		});
 	}
 
-	// Find best unasked question by Expected Information Gain
 	let bestQIdx: number | null = null;
 	let bestIg = -1;
 	for (let qIdx = 0; qIdx < nQuestions; qIdx++) {
@@ -518,7 +588,7 @@ export function replaySession(
 		bestQIdx !== null,
 		maxIg,
 		regionalDistribution,
-		maxSteps,
+		stoppingParams,
 	);
 
 	const answersSig = sigParts.join("|");
@@ -548,6 +618,9 @@ export function replaySession(
 			probability: p[idx]!,
 			bundesland: part.bundesland,
 			ort: part.ort,
+			plz: part.plz ?? null,
+			lat: part.lat ?? null,
+			lon: part.lon ?? null,
 			dialectName: part.dialectName,
 			birthDecade: part.birthDecade,
 			answeredCount: part.answeredCount,
