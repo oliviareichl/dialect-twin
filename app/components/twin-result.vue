@@ -4,7 +4,25 @@ import type Lenis from "lenis";
 import AustriaPinMap, { type AustriaMapPin } from "@/components/austria-pin-map.vue";
 import ResultTubesCanvas from "@/components/result-tubes-canvas.vue";
 import { resolveTwinCoordinates } from "@/lib/austria-geo";
-import type { QuizResultResponse, StopReason, TwinDTO } from "~/server/model/questionaire";
+import type {
+	AnswerComparisonItem,
+	QuizResultResponse,
+	RegionScoreItem,
+	StopReason,
+	TwinDTO,
+} from "~/server/model/questionaire";
+
+const AUSTRIAN_REGIONS = [
+	"Burgenland",
+	"Kärnten",
+	"Niederösterreich",
+	"Oberösterreich",
+	"Salzburg",
+	"Steiermark",
+	"Tirol",
+	"Vorarlberg",
+	"Wien",
+] as const;
 
 const props = defineProps<{
 	result: QuizResultResponse;
@@ -78,20 +96,43 @@ const stopReasonLabel = computed(() => {
 });
 
 const signatureWords = computed(() => primaryTwin.value?.signatureWords ?? []);
+const answerComparisons = computed<AnswerComparisonItem[]>(() => props.result.answerComparison);
+
+const regionBars = computed<RegionScoreItem[]>(() => {
+	const byRegion = new Map<string, RegionScoreItem>();
+	for (const item of props.result.regions) {
+		byRegion.set(item.bundesland, item);
+	}
+	for (const region of AUSTRIAN_REGIONS) {
+		if (!byRegion.has(region)) {
+			byRegion.set(region, { bundesland: region, probability: 0, lift: 0 });
+		}
+	}
+	return Array.from(byRegion.values()).sort(
+		(a, b) => b.probability - a.probability || a.bundesland.localeCompare(b.bundesland, "de"),
+	);
+});
+
+const comparisonCardWidthClass = computed(() => {
+	const count = answerComparisons.value.length;
+	if (count <= 2) return "w-full sm:w-[calc((100%-1rem)/2)]";
+	return "w-full sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]";
+});
 
 const maxLift = computed(() => {
 	const lifts = signatureWords.value.map((item) => item.lift);
 	return Math.max(...lifts, 1);
 });
 
-const sharedRatioPercent = computed(() => {
-	const twin = primaryTwin.value;
-	if (!twin || twin.comparableAnswersCount <= 0) return 0;
-	return Math.round((twin.sharedAnswersCount / twin.comparableAnswersCount) * 100);
-});
-
 function formatPercent(val: number): string {
 	const pct = val * 100;
+	if (pct === 0) return "0%";
+	if (pct >= 10) return `${Math.round(pct)}%`;
+	if (pct >= 1) return `${pct.toFixed(1)}%`;
+	return `${pct.toFixed(2)}%`;
+}
+
+function formatDatasetPercent(pct: number): string {
 	if (pct >= 10) return `${Math.round(pct)}%`;
 	if (pct >= 1) return `${pct.toFixed(1)}%`;
 	return `${pct.toFixed(2)}%`;
@@ -120,7 +161,8 @@ const displayedProbability = ref(0);
 const rootRef = ref<HTMLElement | null>(null);
 const overviewRef = ref<HTMLElement | null>(null);
 const originRef = ref<HTMLElement | null>(null);
-const matchRef = ref<HTMLElement | null>(null);
+const comparisonRef = ref<HTMLElement | null>(null);
+const regionsRef = ref<HTMLElement | null>(null);
 const wordsRunwayRef = ref<HTMLElement | null>(null);
 const runnersRef = ref<HTMLElement | null>(null);
 const finaleRef = ref<HTMLElement | null>(null);
@@ -130,26 +172,39 @@ const scrollVelocity = ref(0);
 const activeChapter = ref(0);
 
 const originProgress = ref(0);
-const matchProgress = ref(0);
+const comparisonProgress = ref(0);
+const regionsProgress = ref(0);
 const wordsProgress = ref(0);
 const runnersProgress = ref(0);
 const finaleProgress = ref(0);
 
 const chapters = computed(() => {
-	const list: Array<{ id: string; code: string; label: string }> = [
-		{ id: "overview", code: "00", label: "Überblick" },
-		{ id: "origin", code: "01", label: "Herkunft" },
-		{ id: "match", code: "02", label: "Treffer" },
+	const raw: Array<{ id: string; label: string }> = [
+		{ id: "overview", label: "Überblick" },
+		{ id: "origin", label: "Herkunft" },
 	];
+	if (answerComparisons.value.length > 0) {
+		raw.push({ id: "comparison", label: "Wortvergleich" });
+	}
+	if (regionBars.value.length > 0) {
+		raw.push({ id: "regions", label: "Regionen" });
+	}
 	if (signatureWords.value.length > 0) {
-		list.push({ id: "words", code: "03", label: "Wörter" });
+		raw.push({ id: "words", label: "Kennwörter" });
 	}
 	if (runnerUpTwins.value.length > 0) {
-		list.push({ id: "runners", code: "04", label: "Verwandte" });
+		raw.push({ id: "runners", label: "Verwandte" });
 	}
-	list.push({ id: "finale", code: "05", label: "Fazit" });
-	return list;
+	raw.push({ id: "finale", label: "Fazit" });
+	return raw.map((item, idx) => ({
+		...item,
+		code: String(idx).padStart(2, "0"),
+	}));
 });
+
+function getChapterCode(id: string): string {
+	return chapters.value.find((chapter) => chapter.id === id)?.code ?? "00";
+}
 
 function getChapterElement(id: string): HTMLElement | null {
 	switch (id) {
@@ -157,8 +212,10 @@ function getChapterElement(id: string): HTMLElement | null {
 			return overviewRef.value;
 		case "origin":
 			return originRef.value;
-		case "match":
-			return matchRef.value;
+		case "comparison":
+			return comparisonRef.value;
+		case "regions":
+			return regionsRef.value;
 		case "words":
 			return wordsRunwayRef.value;
 		case "runners":
@@ -239,7 +296,8 @@ function updateScrollMetrics(velocity = 0) {
 	scrollProgress.value = clamp01(-rootRect.top / totalScrollable);
 
 	originProgress.value = getSectionRevealProgress(originRef.value);
-	matchProgress.value = getSectionRevealProgress(matchRef.value);
+	comparisonProgress.value = getSectionRevealProgress(comparisonRef.value);
+	regionsProgress.value = getSectionRevealProgress(regionsRef.value);
 	runnersProgress.value = getSectionRevealProgress(runnersRef.value);
 	finaleProgress.value = getSectionRevealProgress(finaleRef.value);
 
@@ -723,106 +781,301 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 
-				<!-- ACT 3 — CHAPTER 02: TREFFERQUOTE & SIGNAL -->
+				<!-- ACT 3 — CHAPTER 02: WORTVERGLEICH (ALL WORD CARDS IN ONE VIEW) -->
 				<section
-					ref="matchRef"
+					v-if="answerComparisons.length > 0"
+					ref="comparisonRef"
+					class="relative flex min-h-svh w-full items-center px-5 py-16 sm:px-10 lg:pr-28"
+				>
+					<div
+						class="mx-auto w-full max-w-6xl"
+						:style="{
+							opacity: 0.2 + comparisonProgress * 0.8,
+							transform: `translate3d(0, ${(1 - comparisonProgress) * 44}px, 0)`,
+						}"
+					>
+						<div class="flex flex-wrap items-end justify-between gap-4">
+							<div>
+								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
+									{{ getChapterCode("comparison") }} / WORTVERGLEICH
+								</p>
+								<h2
+									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2.4rem,5.5vw,4.6rem)] font-normal leading-[0.92] tracking-[-0.04em]"
+								>
+									Deine Antworten
+									<span class="font-['Bodoni_Moda',serif] italic">im Vergleich</span>
+								</h2>
+							</div>
+
+							<div class="text-left sm:text-right">
+								<p class="font-serif text-xs font-semibold tracking-[0.18em] text-[#252923]">
+									{{ primaryTwin.sharedAnswersCount }} / {{ primaryTwin.comparableAnswersCount }}
+									ÜBEREINSTIMMEND
+								</p>
+								<p class="mt-0.5 font-serif text-[11px] text-[#252923]/65">
+									{{ stopReasonLabel }}
+								</p>
+							</div>
+						</div>
+
+						<!-- Centered Multi-Row Word Comparison Cards (Full Unclipped Text) -->
+						<div class="mt-7 flex flex-wrap justify-center gap-4 sm:mt-8">
+							<article
+								v-for="item in answerComparisons"
+								:key="item.questionId"
+								class="flex flex-col justify-between border bg-[#E5E7E7]/82 p-5 backdrop-blur-md transition-colors sm:p-6"
+								:class="[
+									comparisonCardWidthClass,
+									item.matched ? 'border-[#8470ff]/65' : 'border-[#252923]/20',
+								]"
+							>
+								<div>
+									<!-- Concept Header & Match Pill -->
+									<div class="flex items-start justify-between gap-3">
+										<p
+											class="font-serif text-[10px] font-semibold uppercase leading-snug tracking-[0.18em] text-[#252923]/60 wrap-break-word"
+										>
+											{{ formatVariableLabel(item.variable) }}
+										</p>
+										<span
+											class="shrink-0 border px-2 py-0.5 font-serif text-[9px] font-semibold uppercase tracking-[0.14em]"
+											:class="
+												item.matched
+													? 'border-[#8470ff]/50 bg-[#8470ff]/12 text-[#8470ff]'
+													: item.outcomeType === 'skipped'
+														? 'border-[#252923]/20 text-[#252923]/45'
+														: 'border-[#252923]/25 text-[#252923]/65'
+											"
+										>
+											{{
+												item.matched
+													? "Match"
+													: item.outcomeType === "skipped"
+														? "Übersprungen"
+														: item.outcomeType === "recognized"
+															? "Andere Wahl"
+															: "Offen"
+											}}
+										</span>
+									</div>
+
+									<!-- Full-Width Stacked Comparison: User Raw Input & Twin Variant -->
+									<div class="mt-4 space-y-3.5 border-t border-[#252923]/12 pt-4">
+										<div>
+											<p
+												class="font-serif text-[9px] font-semibold uppercase tracking-[0.2em] text-[#252923]/55"
+											>
+												DEINE EINGABE
+											</p>
+											<p
+												class="mt-1 font-['Cormorant_Garamond',serif] text-2xl font-bold leading-[1.12] wrap-break-word sm:text-[1.75rem]"
+												:class="
+													item.outcomeType === 'skipped' || !item.userRawText
+														? 'italic font-normal text-[#252923]/40'
+														: 'text-[#252923]'
+												"
+											>
+												{{
+													item.outcomeType === "skipped" || !item.userRawText
+														? "—"
+														: item.userRawText
+												}}
+											</p>
+										</div>
+
+										<div class="border-t border-[#252923]/10 pt-3">
+											<p
+												class="font-serif text-[9px] font-semibold uppercase tracking-[0.2em] text-[#252923]/55"
+											>
+												ZWILLING
+											</p>
+											<p
+												class="mt-1 font-['Cormorant_Garamond',serif] text-2xl font-bold leading-[1.12] wrap-break-word sm:text-[1.75rem]"
+												:class="
+													item.twinVariant
+														? item.matched
+															? 'text-[#8470ff]'
+															: 'text-[#252923]'
+														: 'italic font-normal text-[#252923]/40'
+												"
+											>
+												{{ item.twinVariant ?? "—" }}
+											</p>
+										</div>
+									</div>
+								</div>
+
+								<!-- Austria-Wide Dataset Percentage -->
+								<div class="mt-4 border-t border-[#252923]/12 pt-3.5">
+									<template v-if="item.sameVariantPercentage !== null">
+										<div class="flex items-baseline justify-between gap-2 font-serif">
+											<span class="text-[11px] tracking-[0.12em] text-[#252923]/65">
+												Österreichweit gesagt
+											</span>
+											<span class="text-base font-bold text-[#8470ff] tabular-nums">
+												{{ formatDatasetPercent(item.sameVariantPercentage) }}
+											</span>
+										</div>
+										<div class="mt-2 h-1.5 w-full overflow-hidden bg-[#252923]/12">
+											<div
+												class="h-full bg-[#8470ff] transition-[width] duration-200"
+												:style="{
+													width: `${Math.min(100, item.sameVariantPercentage * comparisonProgress)}%`,
+												}"
+											/>
+										</div>
+									</template>
+									<p v-else class="font-serif text-[11px] italic text-[#252923]/50">
+										{{
+											item.outcomeType === "skipped"
+												? "Frage übersprungen"
+												: "Nicht im Österreich-Datensatz erfasst"
+										}}
+									</p>
+								</div>
+							</article>
+						</div>
+					</div>
+				</section>
+
+				<!-- ACT 3 — CHAPTER 03: REGIONALE VERTEILUNG (ALL REGIONS BAR CHART) -->
+				<section
+					v-if="regionBars.length > 0"
+					ref="regionsRef"
 					class="relative flex min-h-svh w-full items-center px-5 py-20 sm:px-10 lg:pr-28"
 				>
 					<div
 						class="mx-auto w-full max-w-6xl"
 						:style="{
-							opacity: 0.2 + matchProgress * 0.8,
-							transform: `translate3d(0, ${(1 - matchProgress) * 44}px, 0)`,
+							opacity: 0.2 + regionsProgress * 0.8,
+							transform: `translate3d(0, ${(1 - regionsProgress) * 44}px, 0)`,
 						}"
 					>
-						<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
-							02 / SPRACHLICHE ÜBEREINSTIMMUNG
-						</p>
-
-						<div class="mt-6 grid gap-8 md:grid-cols-12 md:items-center">
-							<div class="md:col-span-6">
-								<div
-									class="font-['Bodoni_Moda',serif] text-[clamp(5.5rem,17vw,14rem)] font-extrabold leading-[0.82] tracking-[-0.08em] tabular-nums"
-								>
-									{{ formatPercent(primaryTwin.matchScore) }}
-								</div>
-								<p class="mt-4 font-serif text-xs uppercase tracking-[0.2em] text-[#252923]/70">
-									{{ stopReasonLabel }}
+						<div class="flex flex-wrap items-end justify-between gap-4">
+							<div>
+								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
+									{{ getChapterCode("regions") }} / REGIONALE VERTEILUNG
 								</p>
+								<h2
+									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,6vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em]"
+								>
+									Wie sehr du zu allen
+									<span class="font-['Bodoni_Moda',serif] italic">Regionen</span> passt
+								</h2>
 							</div>
 
-							<div class="space-y-5 md:col-span-6">
-								<div class="border border-[#252923]/25 bg-[#E5E7E7]/76 p-6 backdrop-blur-md">
-									<div
-										class="flex items-baseline justify-between font-serif text-xs tracking-[0.18em]"
-									>
-										<span>WORTSCHATZ-ÜBEREINSTIMMUNG</span>
-										<span class="font-semibold tabular-nums">
-											{{ formatPercent(primaryTwin.matchScore) }}
+							<div v-if="leadingRegion" class="text-left sm:text-right">
+								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/60">
+									STÄRKSTE REGION
+								</p>
+								<p class="mt-1 font-['Bodoni_Moda',serif] text-2xl font-bold sm:text-3xl">
+									{{ leadingRegion.bundesland }}
+									<span class="text-[#8470ff] tabular-nums">
+										{{ formatPercent(leadingRegion.probability) }}
+									</span>
+								</p>
+							</div>
+						</div>
+
+						<!-- Unified Horizontal Bar Chart for All Austrian Regions -->
+						<div
+							class="mt-8 border border-[#252923]/25 bg-[#E5E7E7]/80 p-5 backdrop-blur-md sm:mt-10 sm:p-8"
+						>
+							<div
+								class="mb-4 flex items-center justify-between border-b border-[#252923]/15 pb-3 font-serif text-[10px] font-semibold uppercase tracking-[0.2em] text-[#252923]/60"
+							>
+								<span>BUNDESLAND</span>
+								<span>ÜBEREINSTIMMUNG (%)</span>
+							</div>
+
+							<div class="space-y-3.5 sm:space-y-4">
+								<div
+									v-for="(region, idx) in regionBars"
+									:key="region.bundesland"
+									class="grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
+								>
+									<div class="flex min-w-0 items-center gap-2">
+										<span
+											class="truncate font-serif text-xs sm:text-sm"
+											:class="
+												idx === 0
+													? 'font-bold text-[#252923]'
+													: region.probability > 0
+														? 'font-medium text-[#252923]/85'
+														: 'text-[#252923]/45'
+											"
+										>
+											{{ region.bundesland }}
+										</span>
+										<span
+											v-if="region.bundesland === primaryTwin.bundesland"
+											class="hidden shrink-0 border border-[#8470ff]/50 bg-[#8470ff]/12 px-1.5 py-0.5 font-serif text-[8px] font-semibold uppercase tracking-[0.14em] text-[#8470ff] sm:inline-block"
+										>
+											Zwilling
 										</span>
 									</div>
-									<div class="mt-3 h-2 w-full overflow-hidden bg-[#252923]/12">
+
+									<!-- Bar Track with Architectural 25% Scale Ticks -->
+									<div class="relative h-6 w-full overflow-hidden bg-[#252923]/10 sm:h-7">
+										<span
+											class="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#252923]/10"
+										/>
+										<span
+											class="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#252923]/10"
+										/>
+										<span
+											class="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#252923]/10"
+										/>
 										<div
-											class="h-full bg-[#8470ff] transition-[width] duration-150"
-											:style="{ width: `${primaryTwin.matchScore * 100 * matchProgress}%` }"
+											class="h-full transition-[width] duration-200 ease-out"
+											:class="
+												idx === 0
+													? 'bg-[#8470ff]'
+													: idx <= 2 && region.probability > 0
+														? 'bg-[#8470ff]/60'
+														: 'bg-[#252923]/55'
+											"
+											:style="{
+												width:
+													region.probability > 0
+														? `${Math.max(region.probability * 100 * regionsProgress, 0.8)}%`
+														: '0%',
+											}"
 										/>
 									</div>
-									<template v-if="leadingRegion">
-										<div
-											class="mt-5 flex items-baseline justify-between font-serif text-xs tracking-[0.18em] text-[#252923]/75"
-										>
-											<span
-												>REGIONALE ZUORDNUNG ({{ leadingRegion.bundesland.toUpperCase() }})</span
-											>
-											<span class="font-semibold tabular-nums">
-												{{ formatPercent(leadingRegion.probability) }}
-											</span>
-										</div>
-										<div class="mt-2.5 h-1.5 w-full overflow-hidden bg-[#252923]/12">
-											<div
-												class="h-full bg-[#252923] transition-[width] duration-150"
-												:style="{ width: `${leadingRegion.probability * 100 * matchProgress}%` }"
-											/>
-										</div>
-									</template>
-								</div>
 
-								<div class="grid grid-cols-2 gap-4">
-									<div class="border border-[#252923]/25 bg-[#E5E7E7]/76 p-5 backdrop-blur-md">
-										<p
-											class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/65"
+									<div class="text-right font-serif tabular-nums">
+										<span
+											class="text-xs sm:text-sm"
+											:class="
+												idx === 0
+													? 'font-bold text-[#8470ff]'
+													: region.probability > 0
+														? 'font-semibold text-[#252923]'
+														: 'text-[#252923]/40'
+											"
 										>
-											DIREKT ÜBEREINSTIMMEND
-										</p>
-										<p
-											class="mt-2 font-['Bodoni_Moda',serif] text-4xl font-bold leading-none tabular-nums"
-										>
-											{{ primaryTwin.sharedAnswersCount }}
-											<span class="text-xl font-normal text-[#252923]/55">
-												/ {{ primaryTwin.comparableAnswersCount }}
-											</span>
-										</p>
-										<p class="mt-2 font-serif text-xs text-[#252923]/70">
-											{{ sharedRatioPercent }}% der vergleichbaren Antworten identisch
-										</p>
-									</div>
-
-									<div class="border border-[#252923]/25 bg-[#E5E7E7]/76 p-5 backdrop-blur-md">
-										<p
-											class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/65"
-										>
-											DATENBASIS ZWILLING
-										</p>
-										<p
-											class="mt-2 font-['Bodoni_Moda',serif] text-4xl font-bold leading-none tabular-nums"
-										>
-											{{ primaryTwin.answeredCount }}
-										</p>
-										<p class="mt-2 font-serif text-xs text-[#252923]/70">
-											beantwortete Fragen im Dialekt-Korpus
-										</p>
+											{{ formatPercent(region.probability) }}
+										</span>
 									</div>
 								</div>
+							</div>
+
+							<!-- Axis Scale Footer -->
+							<div
+								class="mt-5 grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 border-t border-[#252923]/15 pt-3 font-mono text-[10px] text-[#252923]/50 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
+							>
+								<span class="font-serif uppercase tracking-[0.14em]">
+									Sicherheit: {{ formatPercent(props.result.regionalConfidence) }}
+								</span>
+								<div class="flex justify-between">
+									<span>0%</span>
+									<span>25%</span>
+									<span>50%</span>
+									<span>75%</span>
+									<span>100%</span>
+								</div>
+								<span />
 							</div>
 						</div>
 					</div>
@@ -841,7 +1094,7 @@ onBeforeUnmount(() => {
 						<div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4">
 							<div>
 								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
-									03 / CHARAKTERISTISCHE WÖRTER
+									{{ getChapterCode("words") }} / CHARAKTERISTISCHE WÖRTER
 								</p>
 								<p class="mt-1 font-serif text-xs text-[#252923]/65">
 									Scrolle weiter, um die regionalen Kennwörter deines Zwillings zu entdecken
@@ -961,7 +1214,7 @@ onBeforeUnmount(() => {
 						}"
 					>
 						<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
-							04 / WEITERE DIALEKT-VERWANDTE
+							{{ getChapterCode("runners") }} / WEITERE DIALEKT-VERWANDTE
 						</p>
 						<h2
 							class="mt-3 font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,6vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em]"
@@ -1080,7 +1333,7 @@ onBeforeUnmount(() => {
 						}"
 					>
 						<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
-							05 / DEIN DIALEKT-PROFIL
+							{{ getChapterCode("finale") }} / DEIN DIALEKT-PROFIL
 						</p>
 						<h2
 							class="mt-4 font-['Bodoni_Moda',serif] text-[clamp(2.6rem,7vw,5.5rem)] font-extrabold leading-[0.88] tracking-[-0.065em]"
