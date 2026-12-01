@@ -34,6 +34,7 @@ const formButtonRefs = ref<Array<HTMLButtonElement | null>>([]);
 const answer = ref("");
 const visible = ref(false);
 const started = ref(false);
+const heroDismissed = ref(false);
 const isScrollTransitioning = ref(false);
 const isQuizActive = computed(() => started.value && !!question.value && !result.value);
 
@@ -139,19 +140,11 @@ watch(
 	() => result.value,
 	async (nextResult) => {
 		if (nextResult) {
+			heroDismissed.value = true;
 			await nextTick();
-			if (resultSection.value) {
-				$lenis.resize();
-				setScrollTransitionLock(true);
-				$lenis.scrollTo(resultSection.value, {
-					duration: 1.0,
-					lock: true,
-					force: true,
-					onComplete: () => {
-						setScrollTransitionLock(false);
-					},
-				});
-			}
+			window.scrollTo({ top: 0, behavior: "instant" });
+			$lenis.resize();
+			$lenis.scrollTo(0, { immediate: true, force: true });
 		}
 	},
 );
@@ -180,9 +173,14 @@ function startQuestionnaire() {
 		duration: 1.5,
 		lock: true,
 		force: true,
-		onComplete: () => {
-			setScrollTransitionLock(false);
+		onComplete: async () => {
+			heroDismissed.value = true;
+			await nextTick();
+			window.scrollTo({ top: 0, behavior: "instant" });
+			$lenis.resize();
+			$lenis.scrollTo(0, { immediate: true, force: true });
 			$lenis.stop();
+			setScrollTransitionLock(false);
 			questionCardRef.value?.focusInput();
 		},
 	});
@@ -190,23 +188,14 @@ function startQuestionnaire() {
 
 async function handleRestart() {
 	answer.value = "";
+	heroDismissed.value = true;
 	await startSession(preferredForm.value);
 	await nextTick();
-	if (questionSection.value) {
-		setScrollTransitionLock(true);
-		$lenis.resize();
-		$lenis.start();
-		$lenis.scrollTo(questionSection.value, {
-			duration: 1.0,
-			lock: true,
-			force: true,
-			onComplete: () => {
-				setScrollTransitionLock(false);
-				$lenis.stop();
-				questionCardRef.value?.focusInput();
-			},
-		});
-	}
+	window.scrollTo({ top: 0, behavior: "instant" });
+	$lenis.resize();
+	$lenis.scrollTo(0, { immediate: true, force: true });
+	$lenis.stop();
+	questionCardRef.value?.focusInput();
 }
 
 onBeforeUnmount(() => {
@@ -222,6 +211,7 @@ onBeforeUnmount(() => {
 <template>
 	<MainContent class="text-[#252923]">
 		<section
+			v-if="!heroDismissed"
 			:inert="isQuizActive || Boolean(result)"
 			class="relative min-h-svh w-full overflow-hidden"
 		>
