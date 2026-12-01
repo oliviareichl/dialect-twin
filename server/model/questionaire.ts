@@ -85,6 +85,7 @@ export interface RegionScoreItem {
 export interface TwinDTO {
 	anonCode: string;
 	probability: number;
+	matchScore: number;
 	bundesland: string;
 	ort: string | null;
 	plz: string | null;
@@ -112,6 +113,7 @@ export interface AnswerComparisonItem {
 
 export interface QuizProgressDTO {
 	entropyReduction: number;
+	regionalConfidence: number;
 	recognizedCount: number;
 	topRegions: RegionScoreItem[];
 }
@@ -137,6 +139,7 @@ export interface QuizResultResponse {
 	maxSteps: number;
 	recognizedCount: number;
 	entropyReduction: number;
+	regionalConfidence: number;
 	lastAnswer: LastAnswerFeedback | null;
 	twins: TwinDTO[];
 	regions: RegionScoreItem[];

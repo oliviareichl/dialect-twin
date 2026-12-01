@@ -308,6 +308,28 @@ export function normalizedLevenshtein(a: string, b: string): number {
 	return 1 - prev[lenB]! / maxLen;
 }
 
+export function blendedSimilarity(
+	a: string,
+	b: string,
+	simConfig: SimilarityConfig = DEFAULT_SIMILARITY_CONFIG,
+): number {
+	const strSim = normalizedLevenshtein(a, b);
+	const { lev: wLev, phon: wPhon, pmi: rawWPmi } = simConfig.weights;
+	const wPmi = rawWPmi > 0 && simConfig.pmiModel !== null ? rawWPmi : 0;
+	const pmiSim =
+		wPmi > 0 && simConfig.pmiModel !== null ? pmiNormalizedSimilarity(a, b, simConfig.pmiModel) : 0;
+
+	if (wPhon > 0) {
+		const pa = koelnerPhonetik(a);
+		const pb = koelnerPhonetik(b);
+		if (!pa || !pb) {
+			return (wLev + wPhon) * strSim + wPmi * pmiSim;
+		}
+		return wLev * strSim + wPhon * normalizedLevenshtein(pa, pb) + wPmi * pmiSim;
+	}
+	return wLev * strSim + wPmi * pmiSim;
+}
+
 export function splitNormalizedSegments(raw: string | null | undefined): string[] {
 	if (!raw) return [];
 	const parts = raw.split(MULTI_ANSWER_SPLIT_RE);

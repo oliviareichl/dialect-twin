@@ -19,6 +19,7 @@ import {
 	type LoadedFormBundle,
 	MAX_STEPS,
 	precomputeRowEntropies,
+	type RegionalModelParams,
 	replaySession,
 	type StoppingParams,
 } from "../quiz/engine.ts";
@@ -48,6 +49,7 @@ interface FormManifest {
 	delta: number;
 	temperature?: number;
 	similarityWeights?: SimilarityWeights;
+	regionalModel?: RegionalModelParams;
 	files: {
 		questions: FileRef;
 		participants: FileRef;
@@ -177,6 +179,12 @@ async function loadForm(
 		questionIndexById,
 		participants: participantsFile.participants,
 		regionPriors: participantsFile.regionPriors,
+		knownRegions: participantsFile.knownRegions,
+		regionalModelPrior: participantsFile.regionalModelPrior
+			? new Float64Array(participantsFile.regionalModelPrior)
+			: undefined,
+		empKnownRegionPriors: participantsFile.empKnownRegionPriors,
+		regionalModel: fm.regionalModel,
 		answers,
 		rowEntropies,
 		temperature: fm.temperature ?? 1.0,
@@ -205,8 +213,12 @@ async function loadBundle(): Promise<LoadedQuizBundle> {
 		loadForm(bundleDir, manifest.forms.FB2, stoppingParams),
 	]);
 
+	const fmtReg = (f: LoadedFormBundle) =>
+		f.regionalModel
+			? `, regNB(w=${f.regionalModel.regWeight}, T=${f.regionalModel.temperature}, ${f.regionalModel.priorMode})`
+			: "";
 	console.log(
-		`[dialect-bundle] loaded v=${manifest.version} | FB1: ${fb1.questions.length}q/${fb1.participants.length}p (T=${fb1.temperature}, pmi=${fb1.similarityConfig.weights.pmi}) | FB2: ${fb2.questions.length}q/${fb2.participants.length}p (T=${fb2.temperature}, pmi=${fb2.similarityConfig.weights.pmi})`,
+		`[dialect-bundle] loaded v=${manifest.version} | FB1: ${fb1.questions.length}q/${fb1.participants.length}p (T=${fb1.temperature}, pmi=${fb1.similarityConfig.weights.pmi}${fmtReg(fb1)}) | FB2: ${fb2.questions.length}q/${fb2.participants.length}p (T=${fb2.temperature}, pmi=${fb2.similarityConfig.weights.pmi}${fmtReg(fb2)})`,
 	);
 
 	return {
@@ -339,6 +351,7 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 		const twins: TwinDTO[] = replay.topTwins.map((t) => ({
 			anonCode: t.anonCode,
 			probability: t.probability,
+			matchScore: t.matchScore,
 			bundesland: t.bundesland,
 			ort: t.ort,
 			plz: t.plz,
@@ -412,6 +425,7 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 			maxSteps: bundle.maxSteps,
 			recognizedCount: replay.recognizedCount,
 			entropyReduction: replay.stopDecision.entropyReduction,
+			regionalConfidence: replay.regionalConfidence,
 			lastAnswer,
 			twins,
 			regions,
@@ -439,6 +453,7 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 		lastAnswer,
 		progress: {
 			entropyReduction: replay.stopDecision.entropyReduction,
+			regionalConfidence: replay.regionalConfidence,
 			recognizedCount: replay.recognizedCount,
 			topRegions: regions.slice(0, 3),
 		},
