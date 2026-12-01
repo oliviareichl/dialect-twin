@@ -34,7 +34,41 @@ const formButtonRefs = ref<Array<HTMLButtonElement | null>>([]);
 const answer = ref("");
 const visible = ref(false);
 const started = ref(false);
+const isScrollTransitioning = ref(false);
 const isQuizActive = computed(() => started.value && !!question.value && !result.value);
+
+const SCROLL_LOCK_KEYS = new Set([
+	"ArrowUp",
+	"ArrowDown",
+	"PageUp",
+	"PageDown",
+	"Home",
+	"End",
+	" ",
+]);
+
+function blockUserScrollEvent(event: Event) {
+	if (!isScrollTransitioning.value) return;
+	if (event.cancelable) {
+		event.preventDefault();
+	}
+}
+
+function blockUserScrollKey(event: KeyboardEvent) {
+	if (!isScrollTransitioning.value || !SCROLL_LOCK_KEYS.has(event.key)) return;
+	const target = event.target;
+	if (
+		event.key === " " &&
+		(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+	) {
+		return;
+	}
+	event.preventDefault();
+}
+
+function setScrollTransitionLock(locked: boolean) {
+	isScrollTransitioning.value = locked;
+}
 
 function setFormButtonRef(index: number, el: Element | ComponentPublicInstance | null) {
 	formButtonRefs.value[index] = el instanceof HTMLButtonElement ? el : null;
@@ -108,9 +142,14 @@ watch(
 			await nextTick();
 			if (resultSection.value) {
 				$lenis.resize();
+				setScrollTransitionLock(true);
 				$lenis.scrollTo(resultSection.value, {
 					duration: 1.0,
+					lock: true,
 					force: true,
+					onComplete: () => {
+						setScrollTransitionLock(false);
+					},
 				});
 			}
 		}
@@ -119,6 +158,9 @@ watch(
 
 onMounted(async () => {
 	window.addEventListener("keydown", onHeroKeyDown);
+	window.addEventListener("keydown", blockUserScrollKey);
+	window.addEventListener("wheel", blockUserScrollEvent, { passive: false, capture: true });
+	window.addEventListener("touchmove", blockUserScrollEvent, { passive: false, capture: true });
 	$lenis.stop();
 	visible.value = true;
 	await startSession();
@@ -130,11 +172,16 @@ function startQuestionnaire() {
 	if (!canStartQuestionnaire.value || !questionSection.value) return;
 
 	started.value = true;
+	setScrollTransitionLock(true);
+	$lenis.resize();
 	$lenis.start();
 
 	$lenis.scrollTo(questionSection.value, {
 		duration: 1.5,
+		lock: true,
+		force: true,
 		onComplete: () => {
+			setScrollTransitionLock(false);
 			$lenis.stop();
 			questionCardRef.value?.focusInput();
 		},
@@ -146,12 +193,15 @@ async function handleRestart() {
 	await startSession(preferredForm.value);
 	await nextTick();
 	if (questionSection.value) {
+		setScrollTransitionLock(true);
 		$lenis.resize();
 		$lenis.start();
 		$lenis.scrollTo(questionSection.value, {
 			duration: 1.0,
+			lock: true,
 			force: true,
 			onComplete: () => {
+				setScrollTransitionLock(false);
 				$lenis.stop();
 				questionCardRef.value?.focusInput();
 			},
@@ -160,7 +210,11 @@ async function handleRestart() {
 }
 
 onBeforeUnmount(() => {
+	setScrollTransitionLock(false);
 	window.removeEventListener("keydown", onHeroKeyDown);
+	window.removeEventListener("keydown", blockUserScrollKey);
+	window.removeEventListener("wheel", blockUserScrollEvent, { capture: true });
+	window.removeEventListener("touchmove", blockUserScrollEvent, { capture: true });
 	$lenis.start();
 });
 </script>
