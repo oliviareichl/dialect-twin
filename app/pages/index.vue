@@ -181,7 +181,7 @@ onBeforeUnmount(() => {
 				class="pointer-events-none relative z-20 flex min-h-svh w-full flex-col justify-between px-5 pb-10 pt-5 sm:static sm:block sm:min-h-0 sm:p-0"
 			>
 				<div
-					class="flex flex-col gap-0.5 font-serif text-[10px] font-semibold tracking-[0.16em] sm:absolute sm:left-[4%] sm:right-[4%] sm:top-7 sm:z-20 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:text-sm sm:tracking-[0.18em]"
+					class="flex flex-col gap-0.5 font-serif text-[10px] font-semibold tracking-[0.16em] sm:absolute sm:left-[4%] sm:right-[4%] sm:top-6 sm:z-20 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:text-[0.8rem] sm:tracking-[0.18em]"
 				>
 					<span>DIALEKT / ÖSTERREICH</span>
 					<span class="text-[#252923]/70 sm:text-[#252923]">EINE REISE DURCH SPRACHVARIANZ</span>
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
 					class="pointer-events-none my-auto flex w-full flex-col py-6 sm:absolute sm:inset-0 sm:z-20 sm:my-0 sm:block sm:overflow-hidden sm:py-0"
 				>
 					<h1
-						class="self-start pl-1 font-['Cormorant_Garamond',serif] text-[clamp(2.35rem,10.5vw,3.5rem)] font-normal leading-[0.88] tracking-[-0.05em] transition-all duration-1000 ease-out sm:absolute sm:left-[7%] sm:top-[13%] sm:max-w-[86%] sm:pl-0 sm:text-[clamp(3.5rem,8vw,8rem)] sm:leading-[0.85] sm:tracking-[-0.06em]"
+						class="self-start pl-1 font-['Cormorant_Garamond',serif] text-[clamp(2.35rem,10.5vw,3.5rem)] font-normal leading-[0.88] tracking-[-0.05em] transition-all duration-1000 ease-out sm:absolute sm:left-[7%] sm:top-[13%] sm:max-w-[86%] sm:pl-0 sm:text-[clamp(3.15rem,7.2vw,7.2rem)] sm:leading-[0.85] sm:tracking-[-0.06em]"
 						:class="
 							visible
 								? 'translate-y-0 opacity-100'
@@ -202,13 +202,13 @@ onBeforeUnmount(() => {
 					</h1>
 
 					<div
-						class="my-2 w-full whitespace-nowrap text-center font-['Bodoni_Moda',serif] text-[clamp(3.25rem,18vw,5.25rem)] font-extrabold leading-[0.82] tracking-[-0.085em] sm:absolute sm:left-1/2 sm:top-[43%] sm:my-0 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:text-[clamp(5.5rem,20vw,18rem)] sm:leading-[0.8] sm:tracking-[-0.095em]"
+						class="my-2 w-full whitespace-nowrap text-center font-['Bodoni_Moda',serif] text-[clamp(3.25rem,18vw,5.25rem)] font-extrabold leading-[0.82] tracking-[-0.085em] sm:absolute sm:left-1/2 sm:top-[43%] sm:my-0 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:text-[clamp(4.95rem,18vw,16.2rem)] sm:leading-[0.8] sm:tracking-[-0.095em]"
 					>
 						DIALEKT
 					</div>
 
 					<h2
-						class="self-end pr-1 font-['Bodoni_Moda',serif] text-[clamp(2.65rem,12vw,4rem)] font-normal italic leading-[0.88] tracking-[-0.065em] transition-all duration-1000 ease-out sm:absolute sm:bottom-[20%] sm:right-[7%] sm:max-w-[86%] sm:pr-0 sm:text-[clamp(4rem,11vw,10rem)] sm:leading-[0.85] sm:tracking-[-0.075em]"
+						class="self-end pr-1 font-['Bodoni_Moda',serif] text-[clamp(2.65rem,12vw,4rem)] font-normal italic leading-[0.88] tracking-[-0.065em] transition-all duration-1000 ease-out sm:absolute sm:bottom-[20%] sm:right-[7%] sm:max-w-[86%] sm:pr-0 sm:text-[clamp(3.6rem,9.9vw,9rem)] sm:leading-[0.85] sm:tracking-[-0.075em]"
 						:class="
 							visible
 								? 'translate-y-0 opacity-100'
@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
 						ref="startButtonRef"
 						type="button"
 						:disabled="pending || !question"
-						class="group w-full max-w-xs border border-[#252923] bg-[#E5E7E7]/75 px-6 py-5 font-serif text-sm font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] focus-visible:bg-[#252923] focus-visible:text-[#E5E7E7] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:w-auto sm:max-w-full sm:bg-[#E5E7E7]/70 sm:px-8 sm:py-4"
+						class="group w-full max-w-xs border border-[#252923] bg-[#E5E7E7]/75 px-6 py-5 font-serif text-sm font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] focus-visible:bg-[#252923] focus-visible:text-[#E5E7E7] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:w-auto sm:max-w-full sm:bg-[#E5E7E7]/70 sm:px-7 sm:py-3.5 sm:text-[0.8rem]"
 						@click="startQuestionnaire"
 					>
 						<span class="flex items-center justify-center gap-4 sm:gap-5">
