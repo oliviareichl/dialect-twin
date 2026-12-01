@@ -184,7 +184,7 @@ const feedbackNote = computed(() => {
 
 			<!-- Answer Controls -->
 			<form
-				class="flex shrink-0 flex-col gap-2 pb-2 sm:flex-row sm:gap-3 sm:pb-8"
+				class="flex shrink-0 flex-col gap-4 pb-4 sm:flex-row sm:gap-3 sm:pb-8"
 				@submit.prevent="emit('submit')"
 			>
 				<input
@@ -201,12 +201,12 @@ const feedbackNote = computed(() => {
 					class="w-full min-w-0 flex-1 border border-[#252923]/50 bg-transparent px-4 py-2.5 font-serif text-base italic outline-hidden transition-colors placeholder:text-[#252923]/40 focus:border-[#8470ff] focus:ring-1 focus:ring-[#8470ff] disabled:opacity-50 sm:py-3 sm:text-xl"
 				/>
 
-				<div class="flex min-w-0 gap-2 sm:gap-3">
+				<div class="flex min-w-0 gap-2.5 sm:gap-3">
 					<button
 						ref="skipButtonRef"
 						type="button"
 						:disabled="pending"
-						class="shrink-0 border border-[#252923]/50 px-3.5 py-2.5 font-serif text-[11px] tracking-[0.12em] text-[#252923] transition-all hover:border-[#252923] hover:bg-[#252923]/10 focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff]/45 disabled:opacity-50 sm:px-5 sm:py-3 sm:text-sm sm:tracking-[0.16em]"
+						class="shrink-0 border border-[#252923]/50 px-4.5 py-4 font-serif text-xs tracking-[0.12em] text-[#252923] transition-all hover:border-[#252923] hover:bg-[#252923]/10 focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff]/45 disabled:opacity-50 sm:px-5 sm:py-3 sm:text-sm sm:tracking-[0.16em]"
 						@click="emit('skip')"
 					>
 						ÜBERSPRINGEN
@@ -216,7 +216,7 @@ const feedbackNote = computed(() => {
 						ref="submitButtonRef"
 						type="submit"
 						:disabled="pending || !answer.trim()"
-						class="group flex min-w-0 flex-1 items-center justify-center gap-2.5 bg-[#252923] px-4 py-2.5 font-serif text-[11px] tracking-[0.16em] text-[#E5E7E7] transition-all hover:bg-[#41483e] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:flex-none sm:gap-4 sm:px-7 sm:py-3 sm:text-sm sm:tracking-[0.2em]"
+						class="group flex min-w-0 flex-1 items-center justify-center gap-3 bg-[#252923] px-5 py-4 font-serif text-xs tracking-[0.16em] text-[#E5E7E7] transition-all hover:bg-[#41483e] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:flex-none sm:gap-4 sm:px-7 sm:py-3 sm:text-sm sm:tracking-[0.2em]"
 					>
 						<span>{{ pending ? "PRÜFE ..." : "WEITER" }}</span>
 						<span class="transition-transform group-hover:translate-x-1.5">→</span>

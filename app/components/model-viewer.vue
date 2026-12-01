@@ -51,7 +51,11 @@ let renderer: THREE.WebGLRenderer;
 
 let currentModel: THREE.Group | null = null;
 let animationId = 0;
+let resizeObserver: ResizeObserver | null = null;
 let initialized = false;
+
+let modelRadius = 1;
+const modelSize = new THREE.Vector3(1, 1, 1);
 
 let floatingTime = 0;
 const floatingSpeed = 0.75;
@@ -73,6 +77,26 @@ let modelBasePosition = new THREE.Vector3();
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 
+function fitCameraToModel() {
+	if (!camera || !currentModel) return;
+
+	const vFov = THREE.MathUtils.degToRad(camera.fov);
+	const halfTanV = Math.tan(vFov / 2);
+	const aspect = Math.max(camera.aspect, 0.25);
+
+	// Preserve original dramatic desktop framing while ensuring the full width fits on portrait mobile
+	const desktopDistance = (modelRadius / Math.sin(vFov / 2)) * 0.6;
+	const horizontalMargin = aspect < 1.15 ? 1.26 : 1.08;
+	const horizontalFitDistance =
+		(modelSize.x * horizontalMargin) / (2 * halfTanV * aspect) + modelSize.z * 0.5;
+	const distance = Math.max(desktopDistance, horizontalFitDistance);
+
+	camera.position.set(0, modelRadius * 0.01, distance);
+	camera.near = Math.max(modelRadius / 1000, 0.001);
+	camera.far = distance + modelRadius * 10;
+	camera.updateProjectionMatrix();
+}
+
 function resize() {
 	if (!canvasRef.value || !renderer || !camera) return;
 
@@ -84,6 +108,7 @@ function resize() {
 	camera.updateProjectionMatrix();
 
 	renderer.setSize(width, height, false);
+	fitCameraToModel();
 	snakeTube?.updateViewport();
 }
 
@@ -117,23 +142,15 @@ function loadModel(modelName: string) {
 
 			// Calculate dimensions
 			const sphere = box.getBoundingSphere(new THREE.Sphere());
-			const radius = Math.max(sphere.radius, 0.01);
+			box.getSize(modelSize);
+			modelRadius = Math.max(sphere.radius, 0.01);
 
-			floatingAmplitude = radius * 0.03;
-
-			// Calculate appropriate camera distance
-			// Calculate camera distance to fill most of the canvas
-			const fov = THREE.MathUtils.degToRad(camera.fov);
-			const distance = (radius / Math.sin(fov / 2)) * 0.6;
-
-			camera.position.set(0, radius * 0.01, distance);
-
-			camera.near = Math.max(radius / 1000, 0.001);
-			camera.far = distance + radius * 10;
-			camera.updateProjectionMatrix();
+			floatingAmplitude = modelRadius * 0.03;
 
 			scene.add(model);
 			currentModel = model;
+
+			fitCameraToModel();
 
 			isLoading.value = false;
 			generateDataSpots(model, 5);
@@ -208,6 +225,8 @@ onMounted(() => {
 	// Initialize dimensions
 	resize();
 	window.addEventListener("resize", resize);
+	resizeObserver = new ResizeObserver(resize);
+	resizeObserver.observe(canvasRef.value);
 
 	initialized = true;
 
@@ -563,6 +582,8 @@ onBeforeUnmount(() => {
 
 	cancelAnimationFrame(animationId);
 	window.removeEventListener("resize", resize);
+	resizeObserver?.disconnect();
+	resizeObserver = null;
 
 	if (snakeTube) {
 		scene.remove(snakeTube.mesh);

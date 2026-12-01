@@ -178,72 +178,86 @@ onBeforeUnmount(() => {
 			</div>
 
 			<div
-				class="absolute left-[4%] right-[4%] top-6 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-serif text-[10px] font-semibold tracking-[0.14em] sm:top-7 sm:text-sm sm:tracking-[0.18em]"
+				class="pointer-events-none relative z-20 flex min-h-svh w-full flex-col justify-between px-5 pb-10 pt-5 sm:static sm:block sm:min-h-0 sm:p-0"
 			>
-				<span>DIALEKT / ÖSTERREICH</span>
-				<span>EINE REISE DURCH SPRACHVARIANZ</span>
-			</div>
-
-			<div class="pointer-events-none absolute inset-0 z-20 overflow-hidden">
-				<h1
-					class="absolute left-[7%] top-[13%] max-w-[86%] font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,8vw,8rem)] font-normal leading-[0.85] tracking-[-0.06em] transition-all duration-1000 ease-out sm:text-[clamp(3.5rem,8vw,8rem)]"
-					:class="visible ? 'translate-y-0' : '-translate-y-1/2'"
-				>
-					Finde deinen
-				</h1>
-
 				<div
-					class="absolute left-1/2 top-[43%] w-full -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center font-['Bodoni_Moda',serif] text-[clamp(3rem,18vw,18rem)] font-extrabold leading-[0.8] tracking-[-0.095em] sm:text-[clamp(5.5rem,20vw,18rem)]"
+					class="flex flex-col gap-0.5 font-serif text-[10px] font-semibold tracking-[0.16em] sm:absolute sm:left-[4%] sm:right-[4%] sm:top-7 sm:z-20 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:text-sm sm:tracking-[0.18em]"
 				>
-					DIALEKT
+					<span>DIALEKT / ÖSTERREICH</span>
+					<span class="text-[#252923]/70 sm:text-[#252923]">EINE REISE DURCH SPRACHVARIANZ</span>
 				</div>
 
-				<h2
-					class="absolute bottom-[31%] right-[7%] max-w-[86%] font-['Bodoni_Moda',serif] text-[clamp(2.75rem,11vw,10rem)] font-normal italic leading-[0.85] tracking-[-0.075em] transition-all duration-1000 ease-out sm:bottom-[20%] sm:text-[clamp(4rem,11vw,10rem)]"
-					:class="visible ? 'translate-y-0' : 'translate-y-1/2'"
+				<div
+					class="pointer-events-none my-auto flex w-full flex-col py-6 sm:absolute sm:inset-0 sm:z-20 sm:my-0 sm:block sm:overflow-hidden sm:py-0"
 				>
-					Zwilling.
-				</h2>
-			</div>
-
-			<div
-				class="absolute bottom-[8%] left-[7%] right-[7%] z-20 flex flex-col items-start gap-3 pt-4 sm:bottom-[18%] sm:right-auto"
-			>
-				<!-- <div class="flex flex-wrap items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
-					<button
-						v-for="(opt, index) in formOptions"
-						:key="opt.value"
-						:ref="(el) => setFormButtonRef(index, el)"
-						type="button"
-						:disabled="pending"
-						class="border px-2.5 py-1 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-1 focus-visible:ring-offset-[#E5E7E7]"
+					<h1
+						class="self-start pl-1 font-['Cormorant_Garamond',serif] text-[clamp(2.35rem,10.5vw,3.5rem)] font-normal leading-[0.88] tracking-[-0.05em] transition-all duration-1000 ease-out sm:absolute sm:left-[7%] sm:top-[13%] sm:max-w-[86%] sm:pl-0 sm:text-[clamp(3.5rem,8vw,8rem)] sm:leading-[0.85] sm:tracking-[-0.06em]"
 						:class="
-							preferredForm === opt.value
-								? 'border-[#252923] bg-[#252923] text-[#E5E7E7]'
-								: 'border-[#252923]/40 bg-[#E5E7E7]/70 text-[#252923] hover:border-[#252923]'
+							visible
+								? 'translate-y-0 opacity-100'
+								: '-translate-y-6 opacity-0 sm:-translate-y-1/2 sm:opacity-100'
 						"
-						@click="selectForm(opt.value)"
 					>
-						{{ opt.label }}
-					</button>
-				</div> -->
+						Finde deinen
+					</h1>
 
-				<button
-					ref="startButtonRef"
-					type="button"
-					:disabled="pending || !question"
-					class="group max-w-full border border-[#252923] bg-[#E5E7E7]/70 px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] focus-visible:bg-[#252923] focus-visible:text-[#E5E7E7] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:px-8 sm:py-4 sm:text-sm"
-					@click="startQuestionnaire"
+					<div
+						class="my-2 w-full whitespace-nowrap text-center font-['Bodoni_Moda',serif] text-[clamp(3.25rem,18vw,5.25rem)] font-extrabold leading-[0.82] tracking-[-0.085em] sm:absolute sm:left-1/2 sm:top-[43%] sm:my-0 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:text-[clamp(5.5rem,20vw,18rem)] sm:leading-[0.8] sm:tracking-[-0.095em]"
+					>
+						DIALEKT
+					</div>
+
+					<h2
+						class="self-end pr-1 font-['Bodoni_Moda',serif] text-[clamp(2.65rem,12vw,4rem)] font-normal italic leading-[0.88] tracking-[-0.065em] transition-all duration-1000 ease-out sm:absolute sm:bottom-[20%] sm:right-[7%] sm:max-w-[86%] sm:pr-0 sm:text-[clamp(4rem,11vw,10rem)] sm:leading-[0.85] sm:tracking-[-0.075em]"
+						:class="
+							visible
+								? 'translate-y-0 opacity-100'
+								: 'translate-y-6 opacity-0 sm:translate-y-1/2 sm:opacity-100'
+						"
+					>
+						Zwilling.
+					</h2>
+				</div>
+
+				<div
+					class="pointer-events-auto flex w-full flex-col items-center gap-3 sm:absolute sm:bottom-[18%] sm:left-[7%] sm:z-20 sm:w-auto sm:items-start sm:pt-4"
 				>
-					<span class="flex items-center gap-4 sm:gap-5">
-						JETZT STARTEN
-						<span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
-					</span>
-				</button>
+					<!-- <div class="flex flex-wrap items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
+						<button
+							v-for="(opt, index) in formOptions"
+							:key="opt.value"
+							:ref="(el) => setFormButtonRef(index, el)"
+							type="button"
+							:disabled="pending"
+							class="border px-2.5 py-1 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-1 focus-visible:ring-offset-[#E5E7E7]"
+							:class="
+								preferredForm === opt.value
+									? 'border-[#252923] bg-[#252923] text-[#E5E7E7]'
+									: 'border-[#252923]/40 bg-[#E5E7E7]/70 text-[#252923] hover:border-[#252923]'
+							"
+							@click="selectForm(opt.value)"
+						>
+							{{ opt.label }}
+						</button>
+					</div> -->
 
-				<p v-if="errorMessage && !started" class="font-serif text-xs text-red-800">
-					{{ errorMessage }}
-				</p>
+					<button
+						ref="startButtonRef"
+						type="button"
+						:disabled="pending || !question"
+						class="group w-full max-w-xs border border-[#252923] bg-[#E5E7E7]/75 px-6 py-5 font-serif text-sm font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] focus-visible:bg-[#252923] focus-visible:text-[#E5E7E7] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:w-auto sm:max-w-full sm:bg-[#E5E7E7]/70 sm:px-8 sm:py-4"
+						@click="startQuestionnaire"
+					>
+						<span class="flex items-center justify-center gap-4 sm:gap-5">
+							JETZT STARTEN
+							<span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
+						</span>
+					</button>
+
+					<p v-if="errorMessage && !started" class="font-serif text-xs text-red-800">
+						{{ errorMessage }}
+					</p>
+				</div>
 			</div>
 		</section>
 
