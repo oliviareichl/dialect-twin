@@ -190,7 +190,7 @@ const chapters = computed(() => {
 		raw.push({ id: "regions", label: "Regionen" });
 	}
 	if (signatureWords.value.length > 0) {
-		raw.push({ id: "words", label: "Kennwörter" });
+		raw.push({ id: "words", label: "Schlüsselwörter" });
 	}
 	if (runnerUpTwins.value.length > 0) {
 		raw.push({ id: "runners", label: "Verwandte" });
@@ -663,7 +663,7 @@ onBeforeUnmount(() => {
 									{{ primaryTwin.sharedAnswersCount }} / {{ primaryTwin.comparableAnswersCount }}
 								</p>
 								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65">
-									{{ signatureWords.length }} typische Kennwörter
+									{{ signatureWords.length }} typische Schlüsselwörter
 								</p>
 							</div>
 						</div>
@@ -768,11 +768,7 @@ onBeforeUnmount(() => {
 										<dd class="font-semibold">{{ primaryTwin.birthDecade ?? "—" }}</dd>
 									</div>
 									<div class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Datensatz-Code</dt>
-										<dd class="font-mono text-xs">{{ primaryTwin.anonCode }}</dd>
-									</div>
-									<div class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Korpus-Antworten</dt>
+										<dt class="text-[#252923]/65">Antworten im Datensatz</dt>
 										<dd class="font-semibold">{{ primaryTwin.answeredCount }} Fragen</dd>
 									</div>
 								</dl>
@@ -802,7 +798,7 @@ onBeforeUnmount(() => {
 								<h2
 									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2.4rem,5.5vw,4.6rem)] font-normal leading-[0.92] tracking-[-0.04em]"
 								>
-									Deine Antworten
+									Eure Antworten
 									<span class="font-['Bodoni_Moda',serif] italic">im Vergleich</span>
 								</h2>
 							</div>
@@ -938,149 +934,6 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 
-				<!-- ACT 3 — CHAPTER 03: REGIONALE VERTEILUNG (ALL REGIONS BAR CHART) -->
-				<section
-					v-if="regionBars.length > 0"
-					ref="regionsRef"
-					class="relative flex min-h-svh w-full items-center px-5 py-20 sm:px-10 lg:pr-28"
-				>
-					<div
-						class="mx-auto w-full max-w-6xl"
-						:style="{
-							opacity: 0.2 + regionsProgress * 0.8,
-							transform: `translate3d(0, ${(1 - regionsProgress) * 44}px, 0)`,
-						}"
-					>
-						<div class="flex flex-wrap items-end justify-between gap-4">
-							<div>
-								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
-									{{ getChapterCode("regions") }} / REGIONALE VERTEILUNG
-								</p>
-								<h2
-									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,6vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em]"
-								>
-									Wie sehr du zu allen
-									<span class="font-['Bodoni_Moda',serif] italic">Regionen</span> passt
-								</h2>
-							</div>
-
-							<div v-if="leadingRegion" class="text-left sm:text-right">
-								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/60">
-									STÄRKSTE REGION
-								</p>
-								<p class="mt-1 font-['Bodoni_Moda',serif] text-2xl font-bold sm:text-3xl">
-									{{ leadingRegion.bundesland }}
-									<span class="text-[#8470ff] tabular-nums">
-										{{ formatPercent(leadingRegion.probability) }}
-									</span>
-								</p>
-							</div>
-						</div>
-
-						<!-- Unified Horizontal Bar Chart for All Austrian Regions -->
-						<div
-							class="mt-8 border border-[#252923]/25 bg-[#E5E7E7]/80 p-5 backdrop-blur-md sm:mt-10 sm:p-8"
-						>
-							<div
-								class="mb-4 flex items-center justify-between border-b border-[#252923]/15 pb-3 font-serif text-[10px] font-semibold uppercase tracking-[0.2em] text-[#252923]/60"
-							>
-								<span>BUNDESLAND</span>
-								<span>ÜBEREINSTIMMUNG (%)</span>
-							</div>
-
-							<div class="space-y-3.5 sm:space-y-4">
-								<div
-									v-for="(region, idx) in regionBars"
-									:key="region.bundesland"
-									class="grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
-								>
-									<div class="flex min-w-0 items-center gap-2">
-										<span
-											class="truncate font-serif text-xs sm:text-sm"
-											:class="
-												idx === 0
-													? 'font-bold text-[#252923]'
-													: region.probability > 0
-														? 'font-medium text-[#252923]/85'
-														: 'text-[#252923]/45'
-											"
-										>
-											{{ region.bundesland }}
-										</span>
-										<span
-											v-if="region.bundesland === primaryTwin.bundesland"
-											class="hidden shrink-0 border border-[#8470ff]/50 bg-[#8470ff]/12 px-1.5 py-0.5 font-serif text-[8px] font-semibold uppercase tracking-[0.14em] text-[#8470ff] sm:inline-block"
-										>
-											Zwilling
-										</span>
-									</div>
-
-									<!-- Bar Track with Architectural 25% Scale Ticks -->
-									<div class="relative h-6 w-full overflow-hidden bg-[#252923]/10 sm:h-7">
-										<span
-											class="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#252923]/10"
-										/>
-										<span
-											class="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#252923]/10"
-										/>
-										<span
-											class="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#252923]/10"
-										/>
-										<div
-											class="h-full transition-[width] duration-200 ease-out"
-											:class="
-												idx === 0
-													? 'bg-[#8470ff]'
-													: idx <= 2 && region.probability > 0
-														? 'bg-[#8470ff]/60'
-														: 'bg-[#252923]/55'
-											"
-											:style="{
-												width:
-													region.probability > 0
-														? `${Math.max(region.probability * 100 * regionsProgress, 0.8)}%`
-														: '0%',
-											}"
-										/>
-									</div>
-
-									<div class="text-right font-serif tabular-nums">
-										<span
-											class="text-xs sm:text-sm"
-											:class="
-												idx === 0
-													? 'font-bold text-[#8470ff]'
-													: region.probability > 0
-														? 'font-semibold text-[#252923]'
-														: 'text-[#252923]/40'
-											"
-										>
-											{{ formatPercent(region.probability) }}
-										</span>
-									</div>
-								</div>
-							</div>
-
-							<!-- Axis Scale Footer -->
-							<div
-								class="mt-5 grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 border-t border-[#252923]/15 pt-3 font-mono text-[10px] text-[#252923]/50 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
-							>
-								<span class="font-serif uppercase tracking-[0.14em]">
-									Sicherheit: {{ formatPercent(props.result.regionalConfidence) }}
-								</span>
-								<div class="flex justify-between">
-									<span>0%</span>
-									<span>25%</span>
-									<span>50%</span>
-									<span>75%</span>
-									<span>100%</span>
-								</div>
-								<span />
-							</div>
-						</div>
-					</div>
-				</section>
-
 				<!-- ACT 3 — CHAPTER 03: CHARAKTERISTISCHE WÖRTER (PINNED STICKY SCROLLYTELLING) -->
 				<section
 					v-if="signatureWords.length > 0"
@@ -1097,7 +950,7 @@ onBeforeUnmount(() => {
 									{{ getChapterCode("words") }} / CHARAKTERISTISCHE WÖRTER
 								</p>
 								<p class="mt-1 font-serif text-xs text-[#252923]/65">
-									Scrolle weiter, um die regionalen Kennwörter deines Zwillings zu entdecken
+									Scrolle weiter, um die regionalen Schlüsselwörter deines Zwillings zu entdecken
 								</p>
 							</div>
 							<span
@@ -1316,6 +1169,149 @@ onBeforeUnmount(() => {
 									@select-pin="toggleSelectedNeighbor"
 								/>
 							</ClientOnly>
+						</div>
+					</div>
+				</section>
+
+				<!-- ACT 3 — CHAPTER 03: REGIONALE VERTEILUNG (ALL REGIONS BAR CHART) -->
+				<section
+					v-if="regionBars.length > 0"
+					ref="regionsRef"
+					class="relative flex min-h-svh w-full items-center px-5 py-20 sm:px-10 lg:pr-28"
+				>
+					<div
+						class="mx-auto w-full max-w-6xl"
+						:style="{
+							opacity: 0.2 + regionsProgress * 0.8,
+							transform: `translate3d(0, ${(1 - regionsProgress) * 44}px, 0)`,
+						}"
+					>
+						<div class="flex flex-wrap items-end justify-between gap-4">
+							<div>
+								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
+									{{ getChapterCode("regions") }} / REGIONALE VERTEILUNG
+								</p>
+								<h2
+									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,6vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em]"
+								>
+									Wie sehr du zu allen
+									<span class="font-['Bodoni_Moda',serif] italic">Regionen</span> passt
+								</h2>
+							</div>
+
+							<div v-if="leadingRegion" class="text-left sm:text-right">
+								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/60">
+									STÄRKSTE REGION
+								</p>
+								<p class="mt-1 font-['Bodoni_Moda',serif] text-2xl font-bold sm:text-3xl">
+									{{ leadingRegion.bundesland }}
+									<span class="text-[#8470ff] tabular-nums">
+										{{ formatPercent(leadingRegion.probability) }}
+									</span>
+								</p>
+							</div>
+						</div>
+
+						<!-- Unified Horizontal Bar Chart for All Austrian Regions -->
+						<div
+							class="mt-8 border border-[#252923]/25 bg-[#E5E7E7]/80 p-5 backdrop-blur-md sm:mt-10 sm:p-8"
+						>
+							<div
+								class="mb-4 flex items-center justify-between border-b border-[#252923]/15 pb-3 font-serif text-[10px] font-semibold uppercase tracking-[0.2em] text-[#252923]/60"
+							>
+								<span>BUNDESLAND</span>
+								<span>ÜBEREINSTIMMUNG (%)</span>
+							</div>
+
+							<div class="space-y-3.5 sm:space-y-4">
+								<div
+									v-for="(region, idx) in regionBars"
+									:key="region.bundesland"
+									class="grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
+								>
+									<div class="flex min-w-0 items-center gap-2">
+										<span
+											class="truncate font-serif text-xs sm:text-sm"
+											:class="
+												idx === 0
+													? 'font-bold text-[#252923]'
+													: region.probability > 0
+														? 'font-medium text-[#252923]/85'
+														: 'text-[#252923]/45'
+											"
+										>
+											{{ region.bundesland }}
+										</span>
+										<span
+											v-if="region.bundesland === primaryTwin.bundesland"
+											class="hidden shrink-0 border border-[#8470ff]/50 bg-[#8470ff]/12 px-1.5 py-0.5 font-serif text-[8px] font-semibold uppercase tracking-[0.14em] text-[#8470ff] sm:inline-block"
+										>
+											Zwilling
+										</span>
+									</div>
+
+									<!-- Bar Track with Architectural 25% Scale Ticks -->
+									<div class="relative h-6 w-full overflow-hidden bg-[#252923]/10 sm:h-7">
+										<span
+											class="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#252923]/10"
+										/>
+										<span
+											class="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#252923]/10"
+										/>
+										<span
+											class="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#252923]/10"
+										/>
+										<div
+											class="h-full transition-[width] duration-200 ease-out"
+											:class="
+												idx === 0
+													? 'bg-[#8470ff]'
+													: idx <= 2 && region.probability > 0
+														? 'bg-[#8470ff]/60'
+														: 'bg-[#252923]/55'
+											"
+											:style="{
+												width:
+													region.probability > 0
+														? `${Math.max(region.probability * 100 * regionsProgress, 0.8)}%`
+														: '0%',
+											}"
+										/>
+									</div>
+
+									<div class="text-right font-serif tabular-nums">
+										<span
+											class="text-xs sm:text-sm"
+											:class="
+												idx === 0
+													? 'font-bold text-[#8470ff]'
+													: region.probability > 0
+														? 'font-semibold text-[#252923]'
+														: 'text-[#252923]/40'
+											"
+										>
+											{{ formatPercent(region.probability) }}
+										</span>
+									</div>
+								</div>
+							</div>
+
+							<!-- Axis Scale Footer -->
+							<div
+								class="mt-5 grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 border-t border-[#252923]/15 pt-3 font-mono text-[10px] text-[#252923]/50 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
+							>
+								<span class="font-serif uppercase tracking-[0.14em]">
+									Sicherheit: {{ formatPercent(props.result.regionalConfidence) }}
+								</span>
+								<div class="flex justify-between">
+									<span>0%</span>
+									<span>25%</span>
+									<span>50%</span>
+									<span>75%</span>
+									<span>100%</span>
+								</div>
+								<span />
+							</div>
 						</div>
 					</div>
 				</section>
