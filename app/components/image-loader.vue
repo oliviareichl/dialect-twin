@@ -12,16 +12,19 @@ let camera: THREE.PerspectiveCamera;
 let renderer: THREE.WebGLRenderer;
 
 let plane: THREE.Mesh | null = null;
+let planeWidth = 4.8;
+let planeHeight = 3.2;
 let animationId = 0;
 let resizeObserver: ResizeObserver;
 let initialized = false;
 
 let floatingTime = 0;
 const floatingSpeed = 1.5;
-let floatingAmplitude = 0.1;
+const floatingAmplitude = 0.1;
 
 const baseRotationX = -0.12;
 const baseRotationY = -0.15;
+const baseRotationZ = -0.035;
 
 let targetRotationX = 0;
 let targetRotationY = 0;
@@ -29,12 +32,43 @@ let targetRotationY = 0;
 const hoverIntensity = 0.12;
 const hoverSmoothness = 0.06;
 
+const baseCameraZ = 7;
 const clock = new THREE.Clock();
 
 let basePosition = new THREE.Vector3();
 
 const loader = new THREE.TextureLoader();
 loader.setCrossOrigin("anonymous");
+
+function fitCameraToPlane() {
+	if (!camera) return;
+
+	const vFov = THREE.MathUtils.degToRad(camera.fov);
+	const halfTanFov = Math.tan(vFov / 2);
+	const aspect = Math.max(camera.aspect, 0.25);
+
+	// Account for 3D tilt, hover range, slight Z-roll, and vertical floating motion
+	const maxTiltY = Math.abs(baseRotationY) + hoverIntensity;
+	const maxTiltX = Math.abs(baseRotationX) + hoverIntensity;
+	const maxDepth =
+		Math.sin(maxTiltY) * (planeWidth * 0.5) + Math.sin(maxTiltX) * (planeHeight * 0.5);
+
+	const fitWidth =
+		(planeWidth * Math.cos(Math.abs(baseRotationZ)) +
+			planeHeight * Math.sin(Math.abs(baseRotationZ))) *
+		1.12;
+	const fitHeight =
+		(planeHeight * Math.cos(Math.abs(baseRotationZ)) +
+			planeWidth * Math.sin(Math.abs(baseRotationZ)) +
+			floatingAmplitude * 2) *
+		1.14;
+
+	const distY = fitHeight / (2 * halfTanFov) + maxDepth;
+	const distX = fitWidth / (2 * halfTanFov * aspect) + maxDepth;
+
+	camera.position.set(0, 0, Math.max(baseCameraZ, distY, distX));
+	camera.updateProjectionMatrix();
+}
 
 function resize() {
 	if (!canvasRef.value || !renderer || !camera) return;
@@ -44,7 +78,7 @@ function resize() {
 	if (width <= 0 || height <= 0) return;
 
 	camera.aspect = width / height;
-	camera.updateProjectionMatrix();
+	fitCameraToPlane();
 
 	renderer.setSize(width, height, false);
 }
@@ -85,8 +119,8 @@ function loadImage(src: string) {
 
 			const imageAspect = image.naturalWidth / image.naturalHeight;
 
-			const planeHeight = 3.2;
-			const planeWidth = planeHeight * imageAspect;
+			planeHeight = 3.2;
+			planeWidth = planeHeight * imageAspect;
 
 			plane.geometry.dispose();
 
@@ -99,6 +133,9 @@ function loadImage(src: string) {
 			material.map = texture;
 			material.color.set(0xffffff);
 			material.needsUpdate = true;
+
+			plane.visible = true;
+			fitCameraToPlane();
 
 			previousTexture?.dispose();
 		},
@@ -115,9 +152,9 @@ onMounted(() => {
 	scene = new THREE.Scene();
 
 	camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-	camera.position.set(0, 0, 7);
+	camera.position.set(0, 0, baseCameraZ);
 
-	const geometry = new THREE.PlaneGeometry(4.8, 3.2);
+	const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
 
 	const material = new THREE.MeshBasicMaterial({
 		color: 0xffffff,
@@ -125,8 +162,9 @@ onMounted(() => {
 	});
 
 	plane = new THREE.Mesh(geometry, material);
+	plane.visible = false;
 
-	plane.rotation.set(baseRotationX, baseRotationY, -0.035);
+	plane.rotation.set(baseRotationX, baseRotationY, baseRotationZ);
 
 	scene.add(plane);
 

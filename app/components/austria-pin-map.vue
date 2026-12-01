@@ -654,21 +654,23 @@ onBeforeUnmount(() => {
 
 <template>
 	<div
-		class="relative w-full border border-[#252923]/20 bg-[#E5E7E7]/65 backdrop-blur-md transition-opacity duration-500"
+		class="relative w-full min-w-0 max-w-full overflow-hidden border border-[#252923]/20 bg-[#E5E7E7]/65 backdrop-blur-md transition-opacity duration-500"
 	>
 		<!-- Top Architectural Metadata Bar -->
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 border-b border-[#252923]/15 px-4 py-2.5 font-serif text-[10px] tracking-[0.2em] sm:px-5"
+			class="flex flex-wrap items-center justify-between gap-2 border-b border-[#252923]/15 px-3.5 py-2.5 font-serif text-[10px] tracking-[0.14em] sm:px-5 sm:tracking-[0.2em]"
 		>
-			<div class="flex items-center gap-2.5">
-				<span class="inline-block size-2 rounded-full bg-[#8470ff]" />
-				<span class="font-semibold uppercase text-[#252923]">
+			<div class="flex min-w-0 items-center gap-2.5">
+				<span class="inline-block size-2 shrink-0 rounded-full bg-[#8470ff]" />
+				<span class="font-semibold uppercase text-[#252923] wrap-break-word">
 					{{ headerTitle }}
 				</span>
 				<span v-if="sublabel" class="hidden text-[#252923]/60 sm:inline"> / {{ sublabel }} </span>
 			</div>
 
-			<div class="flex items-center gap-2.5 font-mono text-[10px] text-[#252923]/75">
+			<div
+				class="flex min-w-0 flex-wrap items-center gap-2.5 font-mono text-[10px] text-[#252923]/75"
+			>
 				<span v-if="!isMultiPin && headerCoords" class="tabular-nums">{{ headerCoords }}</span>
 				<span v-else-if="isMultiPin" class="font-serif tracking-[0.16em] text-[#252923]/65">
 					{{ resolvedPins.length }} STANDORTE
@@ -743,13 +745,13 @@ onBeforeUnmount(() => {
 		<!-- Multi-Pin Legend Bar (interactive spotlighting for Nächste Nachbarn) -->
 		<div
 			v-if="isMultiPin"
-			class="flex flex-wrap items-center gap-2 border-t border-[#252923]/15 px-4 py-3 sm:px-5"
+			class="flex flex-wrap items-center gap-2 border-t border-[#252923]/15 px-3.5 py-3 sm:px-5"
 		>
 			<button
 				v-for="pin in resolvedPins"
 				:key="pin.id"
 				type="button"
-				class="flex items-center gap-2 border px-3 py-1.5 font-serif text-[11px] tracking-[0.12em] transition-all duration-200"
+				class="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 border px-3 py-1.5 text-left font-serif text-[11px] tracking-[0.12em] transition-all duration-200"
 				:class="
 					activePinId === pin.id
 						? 'border-[#8470ff] bg-[#8470ff]/12 text-[#252923]'
@@ -759,12 +761,12 @@ onBeforeUnmount(() => {
 				@mouseleave="emit('hoverPin', null)"
 				@click="emit('selectPin', pin.id)"
 			>
-				<span class="inline-block size-2 rounded-full bg-[#8470ff]" />
+				<span class="inline-block size-2 shrink-0 rounded-full bg-[#8470ff]" />
 				<span v-if="pin.badge" class="font-semibold text-[#8470ff]">{{ pin.badge }}</span>
 				<span v-if="pin.plz" class="font-mono text-[10px] text-[#252923]/65 tabular-nums">
 					{{ pin.plz }}
 				</span>
-				<span class="font-semibold">{{ pin.label }}</span>
+				<span class="font-semibold wrap-break-word">{{ pin.label }}</span>
 				<span class="hidden font-mono text-[10px] text-[#252923]/60 tabular-nums sm:inline">
 					{{ formatCoordinates(pin.lat, pin.lng) }}
 				</span>

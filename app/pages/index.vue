@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
 
 <template>
 	<MainContent class="text-[#252923]">
-		<section class="relative min-h-screen overflow-hidden">
+		<section class="relative min-h-svh w-full overflow-hidden">
 			<div class="absolute inset-0 z-0">
 				<ClientOnly>
 					<ModelViewer modelName="austria_map" />
@@ -126,28 +126,28 @@ onBeforeUnmount(() => {
 			</div>
 
 			<div
-				class="absolute left-[4%] right-[4%] top-7 z-20 flex justify-between font-serif text-[11px] font-semibold tracking-[0.18em] sm:text-sm"
+				class="absolute left-[4%] right-[4%] top-6 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-serif text-[10px] font-semibold tracking-[0.14em] sm:top-7 sm:text-sm sm:tracking-[0.18em]"
 			>
 				<span>DIALEKT / ÖSTERREICH</span>
 				<span>EINE REISE DURCH SPRACHVARIANZ</span>
 			</div>
 
-			<div class="pointer-events-none absolute inset-0 z-20">
+			<div class="pointer-events-none absolute inset-0 z-20 overflow-hidden">
 				<h1
-					class="absolute left-[7%] top-[13%] font-['Cormorant_Garamond',serif] text-[clamp(3.5rem,8vw,8rem)] font-normal leading-[0.85] tracking-[-0.06em] transition-all duration-1000 ease-out"
+					class="absolute left-[7%] top-[13%] max-w-[86%] font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,8vw,8rem)] font-normal leading-[0.85] tracking-[-0.06em] transition-all duration-1000 ease-out sm:text-[clamp(3.5rem,8vw,8rem)]"
 					:class="visible ? 'translate-y-0' : '-translate-y-1/2'"
 				>
 					Finde deinen
 				</h1>
 
 				<div
-					class="absolute left-1/2 top-[43%] w-full -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center font-['Bodoni_Moda',serif] text-[clamp(5.5rem,20vw,18rem)] font-extrabold leading-[0.8] tracking-[-0.095em]"
+					class="absolute left-1/2 top-[43%] w-full -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center font-['Bodoni_Moda',serif] text-[clamp(3rem,18vw,18rem)] font-extrabold leading-[0.8] tracking-[-0.095em] sm:text-[clamp(5.5rem,20vw,18rem)]"
 				>
 					DIALEKT
 				</div>
 
 				<h2
-					class="absolute bottom-[20%] right-[7%] font-['Bodoni_Moda',serif] text-[clamp(4rem,11vw,10rem)] font-normal italic leading-[0.85] tracking-[-0.075em] transition-all duration-1000 ease-out"
+					class="absolute bottom-[31%] right-[7%] max-w-[86%] font-['Bodoni_Moda',serif] text-[clamp(2.75rem,11vw,10rem)] font-normal italic leading-[0.85] tracking-[-0.075em] transition-all duration-1000 ease-out sm:bottom-[20%] sm:text-[clamp(4rem,11vw,10rem)]"
 					:class="visible ? 'translate-y-0' : 'translate-y-1/2'"
 				>
 					Zwilling.
@@ -155,9 +155,9 @@ onBeforeUnmount(() => {
 			</div>
 
 			<div
-				class="absolute bottom-[14%] left-[7%] z-20 flex flex-col items-start gap-3 pt-4 sm:bottom-[18%]"
+				class="absolute bottom-[8%] left-[7%] right-[7%] z-20 flex flex-col items-start gap-3 pt-4 sm:bottom-[18%] sm:right-auto"
 			>
-				<div class="flex items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
+				<div class="flex flex-wrap items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
 					<button
 						v-for="opt in formOptions"
 						:key="opt.value"
@@ -178,10 +178,10 @@ onBeforeUnmount(() => {
 				<button
 					type="button"
 					:disabled="pending || !question"
-					class="group border border-[#252923] bg-[#E5E7E7]/70 px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] disabled:opacity-50 sm:text-sm"
+					class="group max-w-full border border-[#252923] bg-[#E5E7E7]/70 px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] disabled:opacity-50 sm:px-8 sm:py-4 sm:text-sm"
 					@click="startQuestionnaire"
 				>
-					<span class="flex items-center gap-5">
+					<span class="flex items-center gap-4 sm:gap-5">
 						JETZT STARTEN
 						<span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
 					</span>
@@ -212,7 +212,11 @@ onBeforeUnmount(() => {
 			/>
 		</section>
 
-		<section v-if="result" ref="resultSection" class="relative z-10 w-full bg-[#E5E7E7]">
+		<section
+			v-if="result"
+			ref="resultSection"
+			class="relative z-10 w-full overflow-x-clip bg-[#E5E7E7]"
+		>
 			<TwinResult :result="result" @restart="handleRestart" />
 		</section>
 	</MainContent>

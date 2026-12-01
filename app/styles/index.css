@@ -17,6 +17,7 @@
 
 	:root,
 	body {
+		overflow-x: clip;
 		block-size: 100%;
 	}
 

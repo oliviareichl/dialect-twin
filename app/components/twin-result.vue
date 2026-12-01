@@ -436,7 +436,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div ref="rootRef" class="relative w-full bg-[#E5E7E7] text-[#252923]">
+	<div ref="rootRef" class="relative w-full overflow-x-clip bg-[#E5E7E7] text-[#252923]">
 		<!-- Sticky Full-Viewport Three.js Tubes Background -->
 		<div class="pointer-events-none sticky top-0 z-0 h-svh w-full overflow-hidden">
 			<ClientOnly>
@@ -449,14 +449,14 @@ onBeforeUnmount(() => {
 		</div>
 
 		<!-- Foreground Content Layer -->
-		<div class="relative z-10 -mt-[100svh] w-full">
+		<div class="relative z-10 -mt-[100svh] w-full min-w-0">
 			<!-- ACT 1: Dramatic Centered Intro Reveal ("Und dein Dialekt Zwilling ist....") -->
 			<section
 				v-if="phase === 'intro'"
-				class="relative flex h-svh w-full flex-col items-center justify-center px-6 text-center"
+				class="relative flex h-svh w-full flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-6"
 			>
 				<div
-					class="absolute left-[4%] right-[4%] top-7 flex justify-between font-serif text-[11px] font-semibold tracking-[0.18em] transition-opacity duration-700 sm:text-sm"
+					class="absolute left-[4%] right-[4%] top-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-serif text-[10px] font-semibold tracking-[0.14em] transition-opacity duration-700 sm:top-7 sm:text-sm sm:tracking-[0.18em]"
 					:class="introEntered && !introExiting ? 'opacity-100' : 'opacity-0'"
 				>
 					<span>DIALEKT / ANALYSE</span>
@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
 				</div>
 
 				<div
-					class="mx-auto max-w-5xl transition-all duration-700 ease-out"
+					class="mx-auto w-full max-w-5xl transition-all duration-700 ease-out"
 					:class="
 						introExiting
 							? '-translate-y-8 scale-95 opacity-0'
@@ -474,25 +474,25 @@ onBeforeUnmount(() => {
 					"
 				>
 					<p
-						class="mb-4 font-serif text-[11px] font-semibold uppercase tracking-[0.26em] text-[#252923]/65 sm:text-xs"
+						class="mb-4 font-serif text-[11px] font-semibold uppercase tracking-[0.22em] text-[#252923]/65 sm:text-xs sm:tracking-[0.26em]"
 					>
 						SPRACHPROFIL ABGEGLICHEN
 					</p>
 
 					<h1
-						class="font-['Cormorant_Garamond',serif] text-[clamp(2.4rem,6vw,5.4rem)] font-normal leading-[0.95] tracking-[-0.04em]"
+						class="font-['Cormorant_Garamond',serif] text-[clamp(2rem,6vw,5.4rem)] font-normal leading-[0.95] tracking-[-0.04em] sm:text-[clamp(2.4rem,6vw,5.4rem)]"
 					>
 						Und dein
 					</h1>
 
 					<div
-						class="mt-1 font-['Bodoni_Moda',serif] text-[clamp(3.2rem,11vw,9.5rem)] font-extrabold leading-[0.86] tracking-[-0.075em]"
+						class="mt-1 font-['Bodoni_Moda',serif] text-[clamp(2.3rem,10vw,9.5rem)] font-extrabold leading-[0.86] tracking-[-0.065em] wrap-break-word sm:text-[clamp(3.2rem,11vw,9.5rem)] sm:tracking-[-0.075em]"
 					>
 						Dialekt Zwilling
 					</div>
 
 					<div
-						class="mt-3 flex items-baseline justify-center gap-1 font-['Bodoni_Moda',serif] text-[clamp(2.6rem,7vw,6.2rem)] font-normal italic leading-[0.9] tracking-[-0.05em]"
+						class="mt-3 flex items-baseline justify-center gap-1 font-['Bodoni_Moda',serif] text-[clamp(2.1rem,7vw,6.2rem)] font-normal italic leading-[0.9] tracking-[-0.05em] sm:text-[clamp(2.6rem,7vw,6.2rem)]"
 					>
 						<span>ist</span>
 						<span class="inline-flex text-[#8470ff]" aria-label="....">
@@ -504,7 +504,7 @@ onBeforeUnmount(() => {
 					</div>
 
 					<!-- Hairline Reveal Progress Sweep -->
-					<div class="mx-auto mt-10 h-px w-48 overflow-hidden bg-[#252923]/20 sm:w-64">
+					<div class="mx-auto mt-10 h-px w-44 max-w-full overflow-hidden bg-[#252923]/20 sm:w-64">
 						<div class="intro-progress-bar h-full bg-[#8470ff]" />
 					</div>
 				</div>
@@ -558,34 +558,36 @@ onBeforeUnmount(() => {
 				<!-- ACT 2: TWIN OVERVIEW HERO -->
 				<section
 					ref="overviewRef"
-					class="relative flex min-h-svh w-full flex-col justify-between px-5 py-7 sm:px-10 lg:pr-24"
+					class="relative flex min-h-svh w-full flex-col justify-between px-4 py-6 sm:px-10 sm:py-7 lg:pr-24"
 				>
 					<header
-						class="flex flex-wrap items-center justify-between gap-2 font-serif text-[11px] font-semibold tracking-[0.18em] transition-all duration-700 sm:text-sm"
+						class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-serif text-[10px] font-semibold tracking-[0.14em] transition-all duration-700 sm:text-sm sm:tracking-[0.18em]"
 						:class="overviewEntered ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'"
 					>
 						<span>DIALEKT-ZWILLING / ÜBERBLICK</span>
-						<span class="text-[#252923]/70">PROFIL {{ primaryTwin.anonCode }}</span>
+						<span class="min-w-0 text-[#252923]/70 break-all sm:break-normal">
+							PROFIL {{ primaryTwin.anonCode }}
+						</span>
 					</header>
 
 					<div
-						class="mx-auto my-auto flex w-full max-w-6xl flex-col items-center py-10 text-center transition-all duration-1000 ease-out"
+						class="mx-auto my-auto flex w-full min-w-0 max-w-6xl flex-col items-center py-8 text-center transition-all duration-1000 ease-out sm:py-10"
 						:class="overviewEntered ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'"
 					>
 						<p
-							class="font-serif text-[11px] font-semibold uppercase tracking-[0.24em] text-[#252923]/70 sm:text-xs"
+							class="font-serif text-[10px] font-semibold uppercase tracking-[0.2em] text-[#252923]/70 sm:text-xs sm:tracking-[0.24em]"
 						>
 							DEIN DIALEKT-ZWILLING KOMMT AUS
 						</p>
 
 						<h1
-							class="mt-2 font-['Bodoni_Moda',serif] text-[clamp(3.8rem,13vw,11rem)] font-extrabold leading-[0.85] tracking-[-0.075em]"
+							class="mt-2 w-full max-w-full font-['Bodoni_Moda',serif] text-[clamp(2.2rem,10.5vw,11rem)] font-extrabold leading-[0.88] tracking-[-0.06em] wrap-break-word hyphens-auto sm:text-[clamp(3.8rem,13vw,11rem)] sm:leading-[0.85] sm:tracking-[-0.075em]"
 						>
 							{{ primaryTwin.ort ?? primaryTwin.bundesland }}
 						</h1>
 
 						<p
-							class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2rem,5vw,4.4rem)] font-normal italic leading-[0.95] tracking-[-0.03em] text-[#252923]/85"
+							class="mt-2 w-full max-w-full font-['Cormorant_Garamond',serif] text-[clamp(1.45rem,5.5vw,4.4rem)] font-normal italic leading-[0.98] tracking-[-0.03em] text-[#252923]/85 wrap-break-word sm:text-[clamp(2rem,5vw,4.4rem)] sm:leading-[0.95]"
 						>
 							<template v-if="hasDistinctOrt">{{ primaryTwin.bundesland }}</template>
 							<span
@@ -599,15 +601,19 @@ onBeforeUnmount(() => {
 						</p>
 
 						<!-- Key Twin Facts Overview Strip -->
-						<div class="mt-10 grid w-full max-w-5xl grid-cols-2 gap-3 sm:mt-12 md:grid-cols-4">
+						<div
+							class="mt-8 grid w-full max-w-5xl grid-cols-2 gap-2.5 sm:mt-12 sm:gap-3 md:grid-cols-4"
+						>
 							<div
-								class="border border-[#252923]/20 bg-[#E5E7E7]/72 p-4 text-left backdrop-blur-md sm:p-5"
+								class="min-w-0 border border-[#252923]/20 bg-[#E5E7E7]/72 p-3.5 text-left backdrop-blur-md sm:p-5"
 							>
-								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/65">
+								<p
+									class="font-serif text-[9px] font-semibold tracking-[0.12em] text-[#252923]/65 wrap-break-word sm:text-[10px] sm:tracking-[0.2em]"
+								>
 									ÜBEREINSTIMMUNG
 								</p>
 								<p
-									class="mt-2 font-['Bodoni_Moda',serif] text-3xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-4xl"
+									class="mt-2 font-['Bodoni_Moda',serif] text-2xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-4xl"
 								>
 									{{ formatPercent(displayedProbability / 100) }}
 								</p>
@@ -620,56 +626,62 @@ onBeforeUnmount(() => {
 							</div>
 
 							<div
-								class="border border-[#252923]/20 bg-[#E5E7E7]/72 p-4 text-left backdrop-blur-md sm:p-5"
+								class="min-w-0 border border-[#252923]/20 bg-[#E5E7E7]/72 p-3.5 text-left backdrop-blur-md sm:p-5"
 							>
-								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/65">
+								<p
+									class="font-serif text-[9px] font-semibold tracking-[0.12em] text-[#252923]/65 sm:text-[10px] sm:tracking-[0.2em]"
+								>
 									DIALEKT
 								</p>
 								<p
-									class="mt-2 font-['Cormorant_Garamond',serif] text-2xl font-semibold leading-tight sm:text-3xl"
+									class="mt-2 font-['Cormorant_Garamond',serif] text-xl font-semibold leading-tight wrap-break-word hyphens-auto sm:text-3xl"
 								>
 									{{ primaryTwin.dialectName ?? "Dialekt" }}
 								</p>
-								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65">
+								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word">
 									{{ primaryTwin.bundesland }}
 								</p>
 							</div>
 
 							<div
-								class="border border-[#252923]/20 bg-[#E5E7E7]/72 p-4 text-left backdrop-blur-md sm:p-5"
+								class="min-w-0 border border-[#252923]/20 bg-[#E5E7E7]/72 p-3.5 text-left backdrop-blur-md sm:p-5"
 							>
-								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/65">
+								<p
+									class="font-serif text-[9px] font-semibold tracking-[0.12em] text-[#252923]/65 sm:text-[10px] sm:tracking-[0.2em]"
+								>
 									GENERATION
 								</p>
 								<p
-									class="mt-2 font-['Bodoni_Moda',serif] text-3xl font-bold leading-none tracking-[-0.04em] sm:text-4xl"
+									class="mt-2 font-['Bodoni_Moda',serif] text-2xl font-bold leading-none tracking-[-0.04em] wrap-break-word sm:text-4xl"
 								>
 									{{ primaryTwin.birthDecade ?? "—" }}
 								</p>
-								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65">
+								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word">
 									{{ primaryTwin.answeredCount }} Antworten im Korpus
 								</p>
 							</div>
 
 							<div
-								class="border border-[#252923]/20 bg-[#E5E7E7]/72 p-4 text-left backdrop-blur-md sm:p-5"
+								class="min-w-0 border border-[#252923]/20 bg-[#E5E7E7]/72 p-3.5 text-left backdrop-blur-md sm:p-5"
 							>
-								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/65">
+								<p
+									class="font-serif text-[9px] font-semibold tracking-[0.12em] text-[#252923]/65 sm:text-[10px] sm:tracking-[0.2em]"
+								>
 									GEMEINSAM
 								</p>
 								<p
-									class="mt-2 font-['Bodoni_Moda',serif] text-3xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-4xl"
+									class="mt-2 font-['Bodoni_Moda',serif] text-2xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-4xl"
 								>
 									{{ primaryTwin.sharedAnswersCount }} / {{ primaryTwin.comparableAnswersCount }}
 								</p>
-								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65">
+								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word">
 									{{ signatureWords.length }} typische Schlüsselwörter
 								</p>
 							</div>
 						</div>
 
 						<!-- 3D Austria GLB Map with Pulsing Three.js Waveform Pin -->
-						<div v-if="primaryLocation" class="mt-4 w-full max-w-5xl">
+						<div v-if="primaryLocation" class="mt-4 w-full min-w-0 max-w-5xl">
 							<ClientOnly>
 								<AustriaPinMap
 									:lat="primaryLocation.lat"
@@ -702,21 +714,21 @@ onBeforeUnmount(() => {
 				<!-- ACT 3 — CHAPTER 01: HERKUNFT & PROFIL -->
 				<section
 					ref="originRef"
-					class="relative flex min-h-svh w-full items-center px-5 py-20 sm:px-10 lg:pr-28"
+					class="relative flex min-h-svh w-full items-center px-4 py-16 sm:px-10 sm:py-20 lg:pr-28"
 				>
 					<div
-						class="mx-auto grid w-full max-w-6xl gap-10 md:grid-cols-12 md:items-end"
+						class="mx-auto grid w-full min-w-0 max-w-6xl gap-8 sm:gap-10 md:grid-cols-12 md:items-end"
 						:style="{
 							opacity: 0.2 + originProgress * 0.8,
 							transform: `translate3d(0, ${(1 - originProgress) * 44}px, 0)`,
 						}"
 					>
-						<div class="md:col-span-7">
+						<div class="min-w-0 md:col-span-7">
 							<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
 								01 / HERKUNFT & GENERATION
 							</p>
 							<h2
-								class="mt-4 font-['Cormorant_Garamond',serif] text-[clamp(2.8rem,7vw,6.2rem)] font-normal leading-[0.9] tracking-[-0.045em]"
+								class="mt-4 font-['Cormorant_Garamond',serif] text-[clamp(2.1rem,8.5vw,6.2rem)] font-normal leading-[0.9] tracking-[-0.045em] wrap-break-word hyphens-auto sm:text-[clamp(2.8rem,7vw,6.2rem)]"
 							>
 								Zuhause in
 								<span class="font-['Bodoni_Moda',serif] font-bold italic">
@@ -724,7 +736,7 @@ onBeforeUnmount(() => {
 								</span>
 							</h2>
 							<p
-								class="mt-6 max-w-xl font-['Cormorant_Garamond',serif] text-2xl leading-relaxed text-[#252923]/85 sm:text-3xl"
+								class="mt-6 max-w-xl font-['Cormorant_Garamond',serif] text-xl leading-relaxed text-[#252923]/85 wrap-break-word sm:text-3xl"
 							>
 								Deine Antworten passen am stärksten zu einer Sprecherin bzw. einem Sprecher aus
 								<strong>{{ primaryTwin.ort ?? primaryTwin.bundesland }}</strong>
@@ -739,37 +751,47 @@ onBeforeUnmount(() => {
 							</p>
 						</div>
 
-						<div class="md:col-span-5">
-							<div class="border border-[#252923]/25 bg-[#E5E7E7]/76 p-6 backdrop-blur-md sm:p-8">
+						<div class="min-w-0 md:col-span-5">
+							<div class="border border-[#252923]/25 bg-[#E5E7E7]/76 p-5 backdrop-blur-md sm:p-8">
 								<p class="font-serif text-[10px] font-semibold tracking-[0.22em] text-[#252923]/60">
 									STECKBRIEF DES ZWILLINGS
 								</p>
 								<dl class="mt-5 divide-y divide-[#252923]/15 font-serif text-sm">
 									<div class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Ort</dt>
-										<dd class="font-semibold">{{ primaryTwin.ort ?? "—" }}</dd>
+										<dt class="shrink-0 text-[#252923]/65">Ort</dt>
+										<dd class="min-w-0 text-right font-semibold wrap-break-word">
+											{{ primaryTwin.ort ?? "—" }}
+										</dd>
 									</div>
 									<div v-if="primaryTwin.plz" class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Postleitzahl</dt>
-										<dd class="font-mono text-xs font-semibold tabular-nums">
+										<dt class="shrink-0 text-[#252923]/65">Postleitzahl</dt>
+										<dd class="min-w-0 text-right font-mono text-xs font-semibold tabular-nums">
 											{{ primaryTwin.plz }}
 										</dd>
 									</div>
 									<div class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Bundesland</dt>
-										<dd class="font-semibold">{{ primaryTwin.bundesland }}</dd>
+										<dt class="shrink-0 text-[#252923]/65">Bundesland</dt>
+										<dd class="min-w-0 text-right font-semibold wrap-break-word">
+											{{ primaryTwin.bundesland }}
+										</dd>
 									</div>
 									<div class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Dialekt</dt>
-										<dd class="font-semibold">{{ primaryTwin.dialectName ?? "—" }}</dd>
+										<dt class="shrink-0 text-[#252923]/65">Dialekt</dt>
+										<dd class="min-w-0 text-right font-semibold wrap-break-word">
+											{{ primaryTwin.dialectName ?? "—" }}
+										</dd>
 									</div>
 									<div class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Geburtsjahrzehnt</dt>
-										<dd class="font-semibold">{{ primaryTwin.birthDecade ?? "—" }}</dd>
+										<dt class="shrink-0 text-[#252923]/65">Geburtsjahrzehnt</dt>
+										<dd class="min-w-0 text-right font-semibold wrap-break-word">
+											{{ primaryTwin.birthDecade ?? "—" }}
+										</dd>
 									</div>
 									<div class="flex justify-between gap-4 py-3">
-										<dt class="text-[#252923]/65">Antworten im Datensatz</dt>
-										<dd class="font-semibold">{{ primaryTwin.answeredCount }} Fragen</dd>
+										<dt class="shrink-0 text-[#252923]/65">Antworten im Datensatz</dt>
+										<dd class="min-w-0 text-right font-semibold">
+											{{ primaryTwin.answeredCount }} Fragen
+										</dd>
 									</div>
 								</dl>
 							</div>
@@ -781,29 +803,29 @@ onBeforeUnmount(() => {
 				<section
 					v-if="answerComparisons.length > 0"
 					ref="comparisonRef"
-					class="relative flex min-h-svh w-full items-center px-5 py-16 sm:px-10 lg:pr-28"
+					class="relative flex min-h-svh w-full items-center px-4 py-16 sm:px-10 lg:pr-28"
 				>
 					<div
-						class="mx-auto w-full max-w-6xl"
+						class="mx-auto w-full min-w-0 max-w-6xl"
 						:style="{
 							opacity: 0.2 + comparisonProgress * 0.8,
 							transform: `translate3d(0, ${(1 - comparisonProgress) * 44}px, 0)`,
 						}"
 					>
 						<div class="flex flex-wrap items-end justify-between gap-4">
-							<div>
+							<div class="min-w-0">
 								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
 									{{ getChapterCode("comparison") }} / WORTVERGLEICH
 								</p>
 								<h2
-									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2.4rem,5.5vw,4.6rem)] font-normal leading-[0.92] tracking-[-0.04em]"
+									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2rem,7.5vw,4.6rem)] font-normal leading-[0.92] tracking-[-0.04em] wrap-break-word sm:text-[clamp(2.4rem,5.5vw,4.6rem)]"
 								>
 									Eure Antworten
 									<span class="font-['Bodoni_Moda',serif] italic">im Vergleich</span>
 								</h2>
 							</div>
 
-							<div class="text-left sm:text-right">
+							<div class="min-w-0 text-left sm:text-right">
 								<p class="font-serif text-xs font-semibold tracking-[0.18em] text-[#252923]">
 									{{ primaryTwin.sharedAnswersCount }} / {{ primaryTwin.comparableAnswersCount }}
 									ÜBEREINSTIMMEND
@@ -819,17 +841,17 @@ onBeforeUnmount(() => {
 							<article
 								v-for="item in answerComparisons"
 								:key="item.questionId"
-								class="flex flex-col justify-between border bg-[#E5E7E7]/82 p-5 backdrop-blur-md transition-colors sm:p-6"
+								class="flex min-w-0 flex-col justify-between border bg-[#E5E7E7]/82 p-5 backdrop-blur-md transition-colors sm:p-6"
 								:class="[
 									comparisonCardWidthClass,
 									item.matched ? 'border-[#8470ff]/65' : 'border-[#252923]/20',
 								]"
 							>
-								<div>
+								<div class="min-w-0">
 									<!-- Concept Header & Match Pill -->
 									<div class="flex items-start justify-between gap-3">
 										<p
-											class="font-serif text-[10px] font-semibold uppercase leading-snug tracking-[0.18em] text-[#252923]/60 wrap-break-word"
+											class="min-w-0 font-serif text-[10px] font-semibold uppercase leading-snug tracking-[0.18em] text-[#252923]/60 wrap-break-word"
 										>
 											{{ formatVariableLabel(item.variable) }}
 										</p>
@@ -857,14 +879,14 @@ onBeforeUnmount(() => {
 
 									<!-- Full-Width Stacked Comparison: User Raw Input & Twin Variant -->
 									<div class="mt-4 space-y-3.5 border-t border-[#252923]/12 pt-4">
-										<div>
+										<div class="min-w-0">
 											<p
 												class="font-serif text-[9px] font-semibold uppercase tracking-[0.2em] text-[#252923]/55"
 											>
 												DEINE EINGABE
 											</p>
 											<p
-												class="mt-1 font-['Cormorant_Garamond',serif] text-2xl font-bold leading-[1.12] wrap-break-word sm:text-[1.75rem]"
+												class="mt-1 font-['Cormorant_Garamond',serif] text-2xl font-bold leading-[1.12] wrap-break-word hyphens-auto sm:text-[1.75rem]"
 												:class="
 													item.outcomeType === 'skipped' || !item.userRawText
 														? 'italic font-normal text-[#252923]/40'
@@ -879,14 +901,14 @@ onBeforeUnmount(() => {
 											</p>
 										</div>
 
-										<div class="border-t border-[#252923]/10 pt-3">
+										<div class="min-w-0 border-t border-[#252923]/10 pt-3">
 											<p
 												class="font-serif text-[9px] font-semibold uppercase tracking-[0.2em] text-[#252923]/55"
 											>
 												ZWILLING
 											</p>
 											<p
-												class="mt-1 font-['Cormorant_Garamond',serif] text-2xl font-bold leading-[1.12] wrap-break-word sm:text-[1.75rem]"
+												class="mt-1 font-['Cormorant_Garamond',serif] text-2xl font-bold leading-[1.12] wrap-break-word hyphens-auto sm:text-[1.75rem]"
 												:class="
 													item.twinVariant
 														? item.matched
@@ -942,10 +964,12 @@ onBeforeUnmount(() => {
 					:style="wordsRunwayHeightStyle"
 				>
 					<div
-						class="sticky top-0 flex h-svh w-full flex-col justify-between px-5 py-10 sm:px-10 sm:py-12 lg:pr-28"
+						class="sticky top-0 flex h-svh w-full flex-col justify-between overflow-x-clip px-4 py-6 sm:px-10 sm:py-12 lg:pr-28"
 					>
-						<div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4">
-							<div>
+						<div
+							class="mx-auto flex w-full min-w-0 max-w-6xl items-center justify-between gap-3 sm:gap-4"
+						>
+							<div class="min-w-0">
 								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
 									{{ getChapterCode("words") }} / CHARAKTERISTISCHE WÖRTER
 								</p>
@@ -954,7 +978,7 @@ onBeforeUnmount(() => {
 								</p>
 							</div>
 							<span
-								class="font-['Bodoni_Moda',serif] text-2xl font-bold tracking-[-0.04em] tabular-nums sm:text-3xl"
+								class="shrink-0 font-['Bodoni_Moda',serif] text-2xl font-bold tracking-[-0.04em] tabular-nums sm:text-3xl"
 							>
 								0{{ activeWordIndex + 1 }}
 								<span class="text-base font-normal text-[#252923]/45">
@@ -964,38 +988,42 @@ onBeforeUnmount(() => {
 						</div>
 
 						<!-- Centered Active Word Showcase -->
-						<div class="relative mx-auto flex w-full max-w-5xl flex-1 items-center justify-center">
+						<div
+							class="relative mx-auto flex min-h-0 w-full min-w-0 max-w-5xl flex-1 items-center justify-center"
+						>
 							<div
 								v-if="activeWord"
 								:key="activeWord.questionId"
-								class="word-stage-card w-full border border-[#252923]/25 bg-[#E5E7E7]/78 p-7 backdrop-blur-md sm:p-12"
+								class="word-stage-card w-full min-w-0 border border-[#252923]/25 bg-[#E5E7E7]/78 p-5 backdrop-blur-md sm:p-12"
 							>
-								<div class="flex flex-wrap items-center justify-between gap-3">
+								<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
 									<span
-										class="font-serif text-[11px] font-semibold uppercase tracking-[0.22em] text-[#252923]/65"
+										class="min-w-0 font-serif text-[11px] font-semibold uppercase tracking-[0.2em] text-[#252923]/65 wrap-break-word sm:tracking-[0.22em]"
 									>
 										{{ formatVariableLabel(activeWord.variable) }}
 									</span>
 									<span
-										class="border border-[#252923]/25 px-2.5 py-0.5 font-mono text-[11px] text-[#252923]/70"
+										class="shrink-0 border border-[#252923]/25 px-2.5 py-0.5 font-mono text-[11px] text-[#252923]/70"
 									>
 										{{ activeWord.questionId }}
 									</span>
 								</div>
 
 								<h3
-									class="mt-5 font-['Bodoni_Moda',serif] text-[clamp(3.2rem,10vw,8.2rem)] font-extrabold leading-[0.88] tracking-[-0.065em]"
+									class="mt-4 w-full max-w-full font-['Bodoni_Moda',serif] text-[clamp(1.85rem,8.5vw,8.2rem)] font-extrabold leading-[0.92] tracking-[-0.05em] wrap-break-word hyphens-auto sm:mt-5 sm:text-[clamp(3.2rem,10vw,8.2rem)] sm:leading-[0.88] sm:tracking-[-0.065em]"
 								>
 									„{{ activeWord.word }}“
 								</h3>
 
-								<div class="mt-8 grid gap-6 border-t border-[#252923]/15 pt-6 sm:grid-cols-2">
-									<div>
+								<div
+									class="mt-6 grid gap-5 border-t border-[#252923]/15 pt-5 sm:mt-8 sm:grid-cols-2 sm:gap-6 sm:pt-6"
+								>
+									<div class="min-w-0">
 										<div
-											class="flex items-baseline justify-between font-serif text-xs tracking-[0.18em]"
+											class="flex items-baseline justify-between gap-2 font-serif text-xs tracking-[0.16em] sm:tracking-[0.18em]"
 										>
 											<span class="text-[#252923]/65">REGIONALER LIFT</span>
-											<span class="text-lg font-bold text-[#8470ff] tabular-nums">
+											<span class="shrink-0 text-lg font-bold text-[#8470ff] tabular-nums">
 												{{ formatLift(activeWord.lift) }}
 											</span>
 										</div>
@@ -1005,14 +1033,14 @@ onBeforeUnmount(() => {
 												:style="{ width: `${clamp01(activeWord.lift / maxLift) * 100}%` }"
 											/>
 										</div>
-										<p class="mt-2 font-serif text-xs text-[#252923]/70">
+										<p class="mt-2 font-serif text-xs text-[#252923]/70 wrap-break-word">
 											{{ formatLift(activeWord.lift) }} häufiger in {{ primaryTwin.bundesland }} als
 											im österreichischen Durchschnitt
 										</p>
 									</div>
 
 									<div
-										class="flex flex-col justify-between sm:border-l sm:border-[#252923]/15 sm:pl-6"
+										class="flex min-w-0 flex-col justify-between sm:border-l sm:border-[#252923]/15 sm:pl-6"
 									>
 										<p
 											class="font-serif text-[10px] font-semibold uppercase tracking-[0.2em] text-[#252923]/65"
@@ -1024,7 +1052,7 @@ onBeforeUnmount(() => {
 										>
 											{{ activeWord.regionalCount }}
 										</p>
-										<p class="mt-2 font-serif text-xs text-[#252923]/70">
+										<p class="mt-2 font-serif text-xs text-[#252923]/70 wrap-break-word">
 											Teilnehmende in {{ primaryTwin.bundesland }} nutzen diese Variante
 										</p>
 									</div>
@@ -1038,7 +1066,7 @@ onBeforeUnmount(() => {
 								v-for="(item, idx) in signatureWords"
 								:key="item.questionId"
 								type="button"
-								class="border px-3.5 py-2 font-serif text-xs tracking-[0.14em] transition-all duration-300"
+								class="max-w-full border px-2.5 py-1.5 font-serif text-[11px] tracking-[0.12em] transition-all duration-300 wrap-break-word sm:px-3.5 sm:py-2 sm:text-xs sm:tracking-[0.14em]"
 								:class="
 									activeWordIndex === idx
 										? 'border-[#252923] bg-[#252923] text-[#E5E7E7]'
@@ -1046,7 +1074,7 @@ onBeforeUnmount(() => {
 								"
 								@click="scrollToWord(idx)"
 							>
-								<span class="mr-2 opacity-60">0{{ idx + 1 }}</span>
+								<span class="mr-1.5 opacity-60 sm:mr-2">0{{ idx + 1 }}</span>
 								<span>{{ item.word }}</span>
 							</button>
 						</div>
@@ -1057,10 +1085,10 @@ onBeforeUnmount(() => {
 				<section
 					v-if="runnerUpTwins.length > 0"
 					ref="runnersRef"
-					class="relative flex min-h-svh w-full items-center px-5 py-20 sm:px-10 lg:pr-28"
+					class="relative flex min-h-svh w-full items-center px-4 py-16 sm:px-10 sm:py-20 lg:pr-28"
 				>
 					<div
-						class="mx-auto w-full max-w-6xl"
+						class="mx-auto w-full min-w-0 max-w-6xl"
 						:style="{
 							opacity: 0.2 + runnersProgress * 0.8,
 							transform: `translate3d(0, ${(1 - runnersProgress) * 44}px, 0)`,
@@ -1070,17 +1098,17 @@ onBeforeUnmount(() => {
 							{{ getChapterCode("runners") }} / WEITERE DIALEKT-VERWANDTE
 						</p>
 						<h2
-							class="mt-3 font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,6vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em]"
+							class="mt-3 font-['Cormorant_Garamond',serif] text-[clamp(2rem,7.5vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em] wrap-break-word sm:text-[clamp(2.5rem,6vw,5rem)]"
 						>
 							Nächste sprachliche
 							<span class="font-['Bodoni_Moda',serif] italic">Nachbarn</span>
 						</h2>
 
-						<div class="mt-10 grid gap-6 md:grid-cols-2">
+						<div class="mt-8 grid gap-5 sm:mt-10 sm:gap-6 md:grid-cols-2">
 							<article
 								v-for="(twin, idx) in runnerUpTwins"
 								:key="twin.anonCode"
-								class="flex flex-col justify-between border bg-[#E5E7E7]/78 p-6 backdrop-blur-md transition-[transform,border-color] duration-300 sm:p-8"
+								class="flex min-w-0 flex-col justify-between border bg-[#E5E7E7]/78 p-5 backdrop-blur-md transition-[transform,border-color] duration-300 sm:p-8"
 								:class="
 									focusedNeighborId === twin.anonCode
 										? 'border-[#8470ff]'
@@ -1093,30 +1121,30 @@ onBeforeUnmount(() => {
 								@mouseleave="hoveredNeighborId = null"
 								@click="toggleSelectedNeighbor(twin.anonCode)"
 							>
-								<div>
-									<div class="flex items-start justify-between gap-4">
-										<div>
+								<div class="min-w-0">
+									<div class="flex items-start justify-between gap-3 sm:gap-4">
+										<div class="min-w-0 flex-1">
 											<p
-												class="font-serif text-[10px] font-semibold tracking-[0.22em] text-[#252923]/60"
+												class="font-serif text-[10px] font-semibold tracking-[0.18em] text-[#252923]/60 wrap-break-word sm:tracking-[0.22em]"
 											>
 												PLATZ 0{{ idx + 2 }}
 												<template v-if="twin.plz"> · {{ twin.plz }}</template>
 												· {{ twin.bundesland.toUpperCase() }}
 											</p>
 											<h3
-												class="mt-1 font-['Bodoni_Moda',serif] text-3xl font-bold leading-tight tracking-[-0.04em] sm:text-4xl"
+												class="mt-1 font-['Bodoni_Moda',serif] text-2xl font-bold leading-tight tracking-[-0.04em] wrap-break-word hyphens-auto sm:text-4xl"
 											>
 												{{ twin.ort ?? twin.bundesland }}
 											</h3>
 											<p
-												class="mt-1 font-['Cormorant_Garamond',serif] text-xl italic text-[#252923]/80"
+												class="mt-1 font-['Cormorant_Garamond',serif] text-lg italic text-[#252923]/80 wrap-break-word hyphens-auto sm:text-xl"
 											>
 												{{ twin.dialectName ?? "Dialekt" }}
 												<span v-if="twin.birthDecade"> · {{ twin.birthDecade }}</span>
 											</p>
 										</div>
 										<span
-											class="font-['Bodoni_Moda',serif] text-2xl font-bold text-[#8470ff] tabular-nums sm:text-3xl"
+											class="shrink-0 font-['Bodoni_Moda',serif] text-2xl font-bold text-[#8470ff] tabular-nums sm:text-3xl"
 										>
 											{{ formatPercent(twin.matchScore) }}
 										</span>
@@ -1132,7 +1160,7 @@ onBeforeUnmount(() => {
 											>
 										</span>
 										<span>Korpus: <strong>{{ twin.answeredCount }}</strong> Antworten</span>
-										<span class="font-mono text-[11px]">{{ twin.anonCode }}</span>
+										<span class="font-mono text-[11px] break-all">{{ twin.anonCode }}</span>
 									</div>
 
 									<div v-if="twin.signatureWords.length > 0" class="mt-5">
@@ -1145,12 +1173,14 @@ onBeforeUnmount(() => {
 											<span
 												v-for="word in twin.signatureWords"
 												:key="word.questionId"
-												class="inline-flex items-baseline gap-2 border border-[#252923]/20 bg-[#E5E7E7]/80 px-3 py-1.5 font-serif text-xs"
+												class="inline-flex max-w-full flex-wrap items-baseline gap-2 border border-[#252923]/20 bg-[#E5E7E7]/80 px-3 py-1.5 font-serif text-xs"
 											>
-												<strong class="font-['Cormorant_Garamond',serif] text-base">
+												<strong class="font-['Cormorant_Garamond',serif] text-base wrap-break-word">
 													{{ word.word }}
 												</strong>
-												<span class="text-[#8470ff] tabular-nums">{{ formatLift(word.lift) }}</span>
+												<span class="shrink-0 text-[#8470ff] tabular-nums">
+													{{ formatLift(word.lift) }}
+												</span>
 											</span>
 										</div>
 									</div>
@@ -1159,7 +1189,7 @@ onBeforeUnmount(() => {
 						</div>
 
 						<!-- 3D Austria GLB Map for Nächste sprachliche Nachbarn -->
-						<div v-if="neighborMapPins.length > 0" class="mt-6 w-full">
+						<div v-if="neighborMapPins.length > 0" class="mt-6 w-full min-w-0">
 							<ClientOnly>
 								<AustriaPinMap
 									:pins="neighborMapPins"
@@ -1177,33 +1207,35 @@ onBeforeUnmount(() => {
 				<section
 					v-if="regionBars.length > 0"
 					ref="regionsRef"
-					class="relative flex min-h-svh w-full items-center px-5 py-20 sm:px-10 lg:pr-28"
+					class="relative flex min-h-svh w-full items-center px-4 py-16 sm:px-10 sm:py-20 lg:pr-28"
 				>
 					<div
-						class="mx-auto w-full max-w-6xl"
+						class="mx-auto w-full min-w-0 max-w-6xl"
 						:style="{
 							opacity: 0.2 + regionsProgress * 0.8,
 							transform: `translate3d(0, ${(1 - regionsProgress) * 44}px, 0)`,
 						}"
 					>
 						<div class="flex flex-wrap items-end justify-between gap-4">
-							<div>
+							<div class="min-w-0">
 								<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
 									{{ getChapterCode("regions") }} / REGIONALE VERTEILUNG
 								</p>
 								<h2
-									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2.5rem,6vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em]"
+									class="mt-2 font-['Cormorant_Garamond',serif] text-[clamp(2rem,7.5vw,5rem)] font-normal leading-[0.92] tracking-[-0.04em] wrap-break-word sm:text-[clamp(2.5rem,6vw,5rem)]"
 								>
 									Wie sehr du zu allen
 									<span class="font-['Bodoni_Moda',serif] italic">Regionen</span> passt
 								</h2>
 							</div>
 
-							<div v-if="leadingRegion" class="text-left sm:text-right">
+							<div v-if="leadingRegion" class="min-w-0 text-left sm:text-right">
 								<p class="font-serif text-[10px] font-semibold tracking-[0.2em] text-[#252923]/60">
 									STÄRKSTE REGION
 								</p>
-								<p class="mt-1 font-['Bodoni_Moda',serif] text-2xl font-bold sm:text-3xl">
+								<p
+									class="mt-1 font-['Bodoni_Moda',serif] text-2xl font-bold wrap-break-word sm:text-3xl"
+								>
 									{{ leadingRegion.bundesland }}
 									<span class="text-[#8470ff] tabular-nums">
 										{{ formatPercent(leadingRegion.probability) }}
@@ -1214,10 +1246,10 @@ onBeforeUnmount(() => {
 
 						<!-- Unified Horizontal Bar Chart for All Austrian Regions -->
 						<div
-							class="mt-8 border border-[#252923]/25 bg-[#E5E7E7]/80 p-5 backdrop-blur-md sm:mt-10 sm:p-8"
+							class="mt-8 border border-[#252923]/25 bg-[#E5E7E7]/80 p-4 backdrop-blur-md sm:mt-10 sm:p-8"
 						>
 							<div
-								class="mb-4 flex items-center justify-between border-b border-[#252923]/15 pb-3 font-serif text-[10px] font-semibold uppercase tracking-[0.2em] text-[#252923]/60"
+								class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#252923]/15 pb-3 font-serif text-[10px] font-semibold uppercase tracking-[0.14em] text-[#252923]/60 sm:tracking-[0.2em]"
 							>
 								<span>BUNDESLAND</span>
 								<span>ÜBEREINSTIMMUNG (%)</span>
@@ -1227,7 +1259,7 @@ onBeforeUnmount(() => {
 								<div
 									v-for="(region, idx) in regionBars"
 									:key="region.bundesland"
-									class="grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
+									class="grid grid-cols-[6.75rem_minmax(0,1fr)_3rem] items-center gap-2.5 sm:grid-cols-[minmax(9.5rem,12rem)_minmax(0,1fr)_5.5rem] sm:gap-5"
 								>
 									<div class="flex min-w-0 items-center gap-2">
 										<span
@@ -1298,19 +1330,27 @@ onBeforeUnmount(() => {
 
 							<!-- Axis Scale Footer -->
 							<div
-								class="mt-5 grid grid-cols-[minmax(7.5rem,9.5rem)_1fr_auto] items-center gap-3 border-t border-[#252923]/15 pt-3 font-mono text-[10px] text-[#252923]/50 sm:grid-cols-[minmax(9.5rem,12rem)_1fr_5.5rem] sm:gap-5"
+								class="mt-5 border-t border-[#252923]/15 pt-3 font-mono text-[10px] text-[#252923]/50"
 							>
-								<span class="font-serif uppercase tracking-[0.14em]">
-									Sicherheit: {{ formatPercent(props.result.regionalConfidence) }}
-								</span>
-								<div class="flex justify-between">
-									<span>0%</span>
-									<span>25%</span>
-									<span>50%</span>
-									<span>75%</span>
-									<span>100%</span>
+								<div
+									class="grid grid-cols-[6.75rem_minmax(0,1fr)_3rem] items-center gap-2.5 sm:grid-cols-[minmax(9.5rem,12rem)_minmax(0,1fr)_5.5rem] sm:gap-5"
+								>
+									<span class="hidden font-serif uppercase tracking-[0.14em] sm:inline">
+										Sicherheit: {{ formatPercent(props.result.regionalConfidence) }}
+									</span>
+									<span class="font-serif uppercase tracking-[0.12em] sm:hidden">Skala</span>
+									<div class="flex min-w-0 justify-between">
+										<span>0%</span>
+										<span class="hidden sm:inline">25%</span>
+										<span>50%</span>
+										<span class="hidden sm:inline">75%</span>
+										<span>100%</span>
+									</div>
+									<span />
 								</div>
-								<span />
+								<p class="mt-2 font-serif uppercase tracking-[0.14em] text-[#252923]/60 sm:hidden">
+									Sicherheit: {{ formatPercent(props.result.regionalConfidence) }}
+								</p>
 							</div>
 						</div>
 					</div>
@@ -1319,10 +1359,10 @@ onBeforeUnmount(() => {
 				<!-- ACT 3 — CHAPTER 05: FINALE & NEUSTART -->
 				<section
 					ref="finaleRef"
-					class="relative flex min-h-svh w-full flex-col items-center justify-center px-5 py-20 text-center sm:px-10"
+					class="relative flex min-h-svh w-full flex-col items-center justify-center px-4 py-16 text-center sm:px-10 sm:py-20"
 				>
 					<div
-						class="mx-auto max-w-3xl border border-[#252923]/25 bg-[#E5E7E7]/78 px-7 py-12 backdrop-blur-md sm:px-14 sm:py-16"
+						class="mx-auto w-full min-w-0 max-w-3xl border border-[#252923]/25 bg-[#E5E7E7]/78 px-5 py-10 backdrop-blur-md sm:px-14 sm:py-16"
 						:style="{
 							opacity: 0.25 + finaleProgress * 0.75,
 							transform: `translate3d(0, ${(1 - finaleProgress) * 36}px, 0)`,
@@ -1332,7 +1372,7 @@ onBeforeUnmount(() => {
 							{{ getChapterCode("finale") }} / DEIN DIALEKT-PROFIL
 						</p>
 						<h2
-							class="mt-4 font-['Bodoni_Moda',serif] text-[clamp(2.6rem,7vw,5.5rem)] font-extrabold leading-[0.88] tracking-[-0.065em]"
+							class="mt-4 font-['Bodoni_Moda',serif] text-[clamp(2rem,7.5vw,5.5rem)] font-extrabold leading-[0.88] tracking-[-0.055em] wrap-break-word hyphens-auto sm:text-[clamp(2.6rem,7vw,5.5rem)] sm:tracking-[-0.065em]"
 						>
 							<template v-if="hasDistinctOrt">
 								{{ primaryTwin.ort }},
@@ -1341,7 +1381,7 @@ onBeforeUnmount(() => {
 							<template v-else>{{ primaryTwin.bundesland }}</template>
 						</h2>
 						<p
-							class="mx-auto mt-5 max-w-lg font-['Cormorant_Garamond',serif] text-xl leading-relaxed text-[#252923]/80 sm:text-2xl"
+							class="mx-auto mt-5 max-w-lg font-['Cormorant_Garamond',serif] text-xl leading-relaxed text-[#252923]/80 wrap-break-word sm:text-2xl"
 						>
 							{{ formatPercent(primaryTwin.matchScore) }} Übereinstimmung ·
 							{{ primaryTwin.dialectName ?? "Dialekt" }} ·
@@ -1351,7 +1391,7 @@ onBeforeUnmount(() => {
 						<div class="mt-9 flex flex-wrap items-center justify-center gap-3">
 							<button
 								type="button"
-								class="group border border-[#252923] bg-[#252923] px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] sm:text-sm"
+								class="group max-w-full border border-[#252923] bg-[#252923] px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] sm:px-8 sm:py-4 sm:text-sm"
 								@click="emit('restart')"
 							>
 								<span class="flex items-center gap-4">
@@ -1362,7 +1402,7 @@ onBeforeUnmount(() => {
 
 							<button
 								type="button"
-								class="border border-[#252923]/50 bg-[#E5E7E7]/70 px-6 py-4 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923] transition-colors hover:border-[#252923] hover:bg-[#252923] hover:text-[#E5E7E7] sm:text-sm"
+								class="max-w-full border border-[#252923]/50 bg-[#E5E7E7]/70 px-5 py-3.5 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923] transition-colors hover:border-[#252923] hover:bg-[#252923] hover:text-[#E5E7E7] sm:px-6 sm:py-4 sm:text-sm"
 								@click="replayIntro"
 							>
 								INTRO WIEDERHOLEN
@@ -1370,7 +1410,7 @@ onBeforeUnmount(() => {
 
 							<button
 								type="button"
-								class="border border-[#252923]/30 px-5 py-4 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923]/80 transition-colors hover:border-[#252923] hover:text-[#252923] sm:text-sm"
+								class="max-w-full border border-[#252923]/30 px-5 py-3.5 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923]/80 transition-colors hover:border-[#252923] hover:text-[#252923] sm:py-4 sm:text-sm"
 								@click="scrollToChapter(0)"
 							>
 								NACH OBEN ↑
@@ -1383,28 +1423,30 @@ onBeforeUnmount(() => {
 			<!-- Fallback when insufficient dialect signal was detected -->
 			<section
 				v-else
-				class="relative flex min-h-svh w-full flex-col items-center justify-center px-5 py-16 text-center sm:px-10"
+				class="relative flex min-h-svh w-full flex-col items-center justify-center px-4 py-16 text-center sm:px-10"
 			>
 				<div
-					class="mx-auto max-w-2xl border border-[#252923]/25 bg-[#E5E7E7]/80 px-8 py-12 backdrop-blur-md sm:px-14 sm:py-16"
+					class="mx-auto w-full min-w-0 max-w-2xl border border-[#252923]/25 bg-[#E5E7E7]/80 px-5 py-10 backdrop-blur-md sm:px-14 sm:py-16"
 				>
 					<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
 						ERGEBNIS / HINWEIS
 					</p>
 					<h2
-						class="mt-4 font-['Cormorant_Garamond',serif] text-[clamp(2.4rem,6vw,4.5rem)] font-normal leading-[0.95] tracking-[-0.04em]"
+						class="mt-4 font-['Cormorant_Garamond',serif] text-[clamp(1.9rem,6.5vw,4.5rem)] font-normal leading-[0.95] tracking-[-0.04em] wrap-break-word sm:text-[clamp(2.4rem,6vw,4.5rem)]"
 					>
 						Noch kein eindeutiger
 						<span class="font-['Bodoni_Moda',serif] font-bold italic">Zwilling</span>
 					</h2>
-					<p class="mt-5 font-serif text-sm leading-relaxed text-[#252923]/80 sm:text-base">
+					<p
+						class="mt-5 font-serif text-sm leading-relaxed text-[#252923]/80 wrap-break-word sm:text-base"
+					>
 						{{ stopReasonLabel }}. Es wurden {{ props.result.recognizedCount }} von
 						{{ props.result.stepsTaken }} Antworten im Dialekt-Korpus erkannt.
 					</p>
 					<div class="mt-8">
 						<button
 							type="button"
-							class="group border border-[#252923] bg-[#252923] px-8 py-4 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] sm:text-sm"
+							class="group max-w-full border border-[#252923] bg-[#252923] px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] sm:px-8 sm:py-4 sm:text-sm"
 							@click="emit('restart')"
 						>
 							<span class="flex items-center gap-4">

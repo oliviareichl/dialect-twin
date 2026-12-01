@@ -3,7 +3,7 @@ const id = "main-content";
 </script>
 
 <template>
-	<main :id="id" :tabindex="-1">
+	<main :id="id" class="w-full min-w-0 overflow-x-clip" :tabindex="-1">
 		<slot />
 	</main>
 </template>
