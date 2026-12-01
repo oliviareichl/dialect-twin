@@ -572,7 +572,7 @@ onBeforeUnmount(() => {
 					:class="introEntered && !introExiting ? 'opacity-100' : 'opacity-0'"
 				>
 					<span>DIALEKT / ANALYSE</span>
-					<span>AUSWERTUNG ABGESCHLOSSEN</span>
+					<span>AUSWERTUNG WIRD DURCHGEFÜHRT</span>
 				</div>
 
 				<div
@@ -588,7 +588,7 @@ onBeforeUnmount(() => {
 					<p
 						class="mb-4 font-serif text-[11px] font-semibold uppercase tracking-[0.22em] text-[#252923]/65 sm:text-xs sm:tracking-[0.26em]"
 					>
-						SPRACHPROFIL ABGEGLICHEN
+						SPRACHPROFIL WIRD ABGEGLICHEN
 					</p>
 
 					<h1
@@ -678,9 +678,6 @@ onBeforeUnmount(() => {
 						:class="overviewEntered ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0'"
 					>
 						<span>DIALEKT-ZWILLING / ÜBERBLICK</span>
-						<span class="min-w-0 text-[#252923]/70 break-all sm:break-normal">
-							PROFIL {{ primaryTwin.anonCode }}
-						</span>
 					</header>
 
 					<div
@@ -1500,6 +1497,21 @@ onBeforeUnmount(() => {
 							>
 								NACH OBEN ↑
 							</button>
+						</div>
+
+						<div class="mt-8 border-t border-[#252923]/15 pt-6">
+							<p class="font-serif text-[11px] uppercase tracking-[0.18em] text-[#252923]/60">
+								MEHR INFORMATIONEN
+							</p>
+							<a
+								href="https://lexat21.lapis-online.at/de"
+								target="_blank"
+								rel="noopener noreferrer"
+								class="mt-2 inline-flex max-w-full items-center gap-2 font-serif text-xs font-semibold tracking-[0.14em] text-[#252923] underline decoration-[#8470ff]/65 underline-offset-4 transition-colors wrap-break-word hover:text-[#8470ff] hover:decoration-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-4 focus-visible:ring-offset-[#E5E7E7] sm:text-sm"
+							>
+								<span>lexat21.lapis-online.at</span>
+								<span aria-hidden="true">↗</span>
+							</a>
 						</div>
 					</div>
 				</section>
