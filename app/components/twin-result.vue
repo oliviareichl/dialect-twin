@@ -160,32 +160,30 @@ function formatGender(gender: TwinGender | null): string | null {
 	return "Divers";
 }
 
-function formatSpeakerPhrase(twin: TwinDTO): string {
-	if (twin.gender === "weiblich") return "einer Sprecherin";
-	if (twin.gender === "männlich") return "einem Sprecher";
-	return "einer Person";
+function formatOccupationPrimary(twin: TwinDTO): string | null {
+	if (twin.isStudent === true) return "Student";
+	const description = twin.jobDescription?.trim();
+	return description || null;
 }
 
-function formatStudentStatus(twin: TwinDTO): string | null {
-	if (twin.isStudent === null) return null;
-	if (twin.isStudent) {
-		if (twin.gender === "weiblich") return "Studentin";
-		if (twin.gender === "männlich") return "Student";
-		return "Studierend";
+function getStudentSublabel(twin: TwinDTO): string | null {
+	if (twin.isStudent !== true) return null;
+	const description = twin.jobDescription?.trim();
+	if (
+		!description ||
+		description.toLowerCase() === "student" ||
+		description.toLowerCase() === "studentin"
+	) {
+		return null;
 	}
-	return "Nicht studierend";
+	return description;
 }
 
-function formatOccupationHeading(isStudent: boolean | null): string {
-	if (isStudent === true) return "STUDIUM";
-	if (isStudent === false) return "BERUF / TÄTIGKEIT";
-	return "BERUF / STUDIUM";
-}
-
-function formatOccupationLabel(isStudent: boolean | null): string {
-	if (isStudent === true) return "Studium";
-	if (isStudent === false) return "Beruf / Tätigkeit";
-	return "Beruf / Studium";
+function formatOccupationInline(twin: TwinDTO): string | null {
+	const primary = formatOccupationPrimary(twin);
+	if (!primary) return null;
+	const sublabel = getStudentSublabel(twin);
+	return sublabel ? `${primary} (${sublabel})` : primary;
 }
 
 function clamp01(value: number): number {
@@ -771,9 +769,6 @@ onBeforeUnmount(() => {
 								>
 									{{ primaryTwin.birthDecade ?? "—" }}
 								</p>
-								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word">
-									{{ primaryTwin.answeredCount }} Antworten im gesamten Datensatz
-								</p>
 							</div>
 
 							<div
@@ -788,6 +783,9 @@ onBeforeUnmount(() => {
 									class="mt-2 font-['Bodoni_Moda',serif] text-2xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-4xl"
 								>
 									{{ primaryTwin.sharedAnswersCount }} / {{ primaryTwin.comparableAnswersCount }}
+								</p>
+								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word">
+									Der Zwilling hat {{ primaryTwin.answeredCount }} Fragen beantwortet.
 								</p>
 							</div>
 						</div>
@@ -815,31 +813,26 @@ onBeforeUnmount(() => {
 							<div
 								class="min-w-0 border border-[#252923]/20 bg-[#E5E7E7]/72 p-3.5 text-left backdrop-blur-md sm:col-span-8 sm:p-5"
 							>
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<p
-										class="font-serif text-[9px] font-semibold tracking-[0.12em] text-[#252923]/65 sm:text-[10px] sm:tracking-[0.2em]"
-									>
-										{{ formatOccupationHeading(primaryTwin.isStudent) }}
-									</p>
-									<span
-										v-if="primaryTwin.isStudent !== null"
-										class="border px-2 py-0.5 font-serif text-[9px] font-semibold uppercase tracking-[0.14em]"
-										:class="
-											primaryTwin.isStudent
-												? 'border-[#8470ff]/50 bg-[#8470ff]/12 text-[#8470ff]'
-												: 'border-[#252923]/25 bg-[#252923]/5 text-[#252923]/70'
-										"
-									>
-										{{ formatStudentStatus(primaryTwin) }}
-									</span>
-								</div>
+								<p
+									class="font-serif text-[9px] font-semibold tracking-[0.12em] text-[#252923]/65 sm:text-[10px] sm:tracking-[0.2em]"
+								>
+									BERUF / TÄTIGKEIT
+								</p>
 								<p
 									class="mt-2 font-['Cormorant_Garamond',serif] text-xl font-semibold leading-snug wrap-break-word hyphens-auto sm:text-2xl"
 									:class="
-										primaryTwin.jobDescription ? 'text-[#252923]' : 'italic text-[#252923]/45'
+										formatOccupationPrimary(primaryTwin)
+											? 'text-[#252923]'
+											: 'italic text-[#252923]/45'
 									"
 								>
-									{{ primaryTwin.jobDescription ?? "Keine Angabe" }}
+									{{ formatOccupationPrimary(primaryTwin) ?? "Keine Angabe" }}
+								</p>
+								<p
+									v-if="getStudentSublabel(primaryTwin)"
+									class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word hyphens-auto"
+								>
+									{{ getStudentSublabel(primaryTwin) }}
 								</p>
 							</div>
 						</div>
@@ -1223,26 +1216,13 @@ onBeforeUnmount(() => {
 									</div>
 
 									<div
-										v-if="twin.isStudent !== null || twin.jobDescription"
-										class="mt-4 flex flex-wrap items-center gap-2 font-serif text-xs text-[#252923]/80"
+										v-if="formatOccupationInline(twin)"
+										class="mt-4 font-serif text-xs text-[#252923]/80 wrap-break-word hyphens-auto"
 									>
-										<span
-											v-if="twin.isStudent === true"
-											class="shrink-0 border border-[#8470ff]/50 bg-[#8470ff]/12 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8470ff]"
-										>
-											{{ formatStudentStatus(twin) }}
-										</span>
-										<span v-if="twin.jobDescription" class="min-w-0 wrap-break-word hyphens-auto">
-											<span class="text-[#252923]/55">
-												{{ formatOccupationLabel(twin.isStudent) }}:
-											</span>
-											<strong class="font-semibold text-[#252923]">
-												{{ twin.jobDescription }}
-											</strong>
-										</span>
-										<span v-else-if="twin.isStudent === false" class="text-[#252923]/60">
-											Nicht studierend
-										</span>
+										<span class="text-[#252923]/55">Beruf / Tätigkeit: </span>
+										<strong class="font-semibold text-[#252923]">
+											{{ formatOccupationInline(twin) }}
+										</strong>
 									</div>
 
 									<div
@@ -1257,7 +1237,6 @@ onBeforeUnmount(() => {
 										<span
 											>Gesamter Datensatz: <strong>{{ twin.answeredCount }}</strong> Antworten</span
 										>
-										<span class="font-mono text-[11px] break-all">{{ twin.anonCode }}</span>
 									</div>
 
 									<div v-if="twin.signatureWords.length > 0" class="mt-5">
@@ -1486,15 +1465,12 @@ onBeforeUnmount(() => {
 							<template v-if="primaryTwin.gender">
 								· {{ formatGender(primaryTwin.gender) }}
 							</template>
-							<template v-if="primaryTwin.isStudent === true">
-								· {{ formatStudentStatus(primaryTwin) }}
-							</template>
 						</p>
 						<p
-							v-if="primaryTwin.jobDescription"
+							v-if="formatOccupationInline(primaryTwin)"
 							class="mx-auto mt-2 max-w-lg font-serif text-xs tracking-[0.06em] text-[#252923]/65 wrap-break-word hyphens-auto sm:text-sm"
 						>
-							{{ formatOccupationLabel(primaryTwin.isStudent) }}: {{ primaryTwin.jobDescription }}
+							Beruf / Tätigkeit: {{ formatOccupationInline(primaryTwin) }}
 						</p>
 
 						<div class="mt-9 flex flex-wrap items-center justify-center gap-3">
