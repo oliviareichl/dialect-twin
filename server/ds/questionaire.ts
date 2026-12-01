@@ -253,6 +253,7 @@ async function maybeCleanWithLlm(
 	const llmResult = await dhinfraChatCompletion({
 		model: "deepseek-v4.1-flash",
 		resoning_effort: "minimal",
+		max_tokens: 256, // 128 seems to suffice, doubling to be safe
 		messages: [
 			{
 				role: "user",
@@ -267,6 +268,7 @@ async function maybeCleanWithLlm(
 	});
 
 	if (!llmResult) {
+		console.warn("[llm] LLM Clean returned empty.");
 		return { cleaned: trimmed, usedLlm: false };
 	}
 
