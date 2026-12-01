@@ -4,64 +4,68 @@ import inter from "@fontsource-variable/inter/files/inter-latin-standard-normal.
 import type { WebSite, WithContext } from "schema-dts";
 
 const env = useRuntimeConfig();
-
-const locale = useLocale();
-const t = useTranslations();
+const route = useRoute();
 
 const basePath = removeTrailingSlash(env.app.baseURL);
 
 function withBasePath(pathname: string) {
-	if (basePath.length !== 0) {
+	if (basePath.length !== 0 && basePath !== "/") {
 		return `${basePath}${pathname}`;
 	}
 
 	return pathname;
 }
 
-const i18nHead = useLocaleHead();
+const siteTitle = "ACDH App";
+const siteDescription = "ACDH App";
+const twitterHandle = "@acdh_oeaw";
+
+const canonicalUrl = computed(() => {
+	return String(
+		createUrl({
+			baseUrl: env.public.app.baseUrl,
+			pathname: withBasePath(route.path),
+		}),
+	);
+});
 
 useHead({
 	htmlAttrs: {
-		lang: computed(() => {
-			return locale.value;
-		}),
+		lang: "de",
 	},
-	titleTemplate: computed(() => {
-		return ["%s", t("DefaultLayout.meta.title")].join(" | ");
-	}),
-	title: computed(() => {
-		return t("DefaultLayout.meta.title");
-	}),
+	titleTemplate: `%s | ${siteTitle}`,
+	title: siteTitle,
 	link: computed(() => {
 		return [
+			{ href: canonicalUrl.value, rel: "canonical" },
 			{ href: withBasePath("/favicon.ico"), rel: "icon", sizes: "any" },
 			{ href: withBasePath("/icon.svg"), rel: "icon", type: "image/svg+xml", sizes: "any" },
 			{ href: withBasePath("/apple-icon.png"), rel: "apple-touch-icon" },
 			{ href: withBasePath("/manifest.webmanifest"), rel: "manifest" },
 			{ href: inter, rel: "preload", as: "font", type: "font/woff2", crossorigin: "anonymous" },
-			...(i18nHead.value.link ?? []),
 		];
 	}),
 	meta: computed(() => {
 		const meta = [
-			{ name: "description", content: t("DefaultLayout.meta.description") },
+			{ name: "description", content: siteDescription },
 			{ property: "og:type", content: "website" },
-			{ property: "og:title", content: t("DefaultLayout.meta.title") },
-			{ property: "og:site_name", content: t("DefaultLayout.meta.title") },
-			{ property: "og:description", content: t("DefaultLayout.meta.description") },
+			{ property: "og:title", content: siteTitle },
+			{ property: "og:site_name", content: siteTitle },
+			{ property: "og:description", content: siteDescription },
+			{ property: "og:url", content: canonicalUrl.value },
+			{ property: "og:locale", content: "de" },
 			{
 				property: "og:image",
 				content: String(
 					createUrl({
 						baseUrl: env.public.app.baseUrl,
-						pathname: withBasePath(`/${locale.value}/opengraph-image.png`),
+						pathname: withBasePath("/opengraph-image.png"),
 					}),
 				),
 			},
 			{ name: "twitter:card", content: "summary_large_image" },
-			{ name: "twitter:creator", content: t("DefaultLayout.meta.twitter") },
-			{ name: "twitter:site", content: t("DefaultLayout.meta.twitter") },
-			...(i18nHead.value.meta ?? []),
+			{ name: "twitter:creator", content: twitterHandle },
+			{ name: "twitter:site", content: twitterHandle },
 		];
 
 		if (isNonEmptyString(env.public.app.googleSiteVerification)) {
@@ -77,8 +81,8 @@ useHead({
 		const jsonLd: WithContext<WebSite> = {
 			"@context": "https://schema.org",
 			"@type": "WebSite",
-			name: t("DefaultLayout.meta.title"),
-			description: t("DefaultLayout.meta.description"),
+			name: siteTitle,
+			description: siteDescription,
 		};
 
 		return [{ type: "application/ld+json", innerHTML: JSON.stringify(jsonLd, safeJsonLdReplacer) }];
@@ -88,9 +92,7 @@ useHead({
 
 <template>
 	<div class="grid min-h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] overflow-x-clip">
-		<SkipLink target-id="main-content">
-			{{ t("DefaultLayout.skip-to-main-content") }}
-		</SkipLink>
+		<SkipLink target-id="main-content"> Zum Hauptinhalt springen </SkipLink>
 
 		<ErrorBoundary>
 			<slot />

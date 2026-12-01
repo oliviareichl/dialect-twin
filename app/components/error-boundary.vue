@@ -1,7 +1,3 @@
-<script lang="ts" setup>
-const t = useTranslations();
-</script>
-
 <template>
 	<NuxtErrorBoundary>
 		<slot />
@@ -9,7 +5,7 @@ const t = useTranslations();
 		<template #error="{ error }">
 			<div class="relative">
 				<Centered>
-					<p>{{ t("ErrorBoundary.error") }}: {{ error }}</p>
+					<p>Fehler: {{ error }}</p>
 				</Centered>
 			</div>
 		</template>

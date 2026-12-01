@@ -1,14 +1,12 @@
 <script lang="ts" setup>
-const t = useTranslations();
-
 usePageMetadata({
-	title: t("ImprintPage.meta.title"),
+	title: "Impressum",
 });
 </script>
 
 <template>
 	<MainContent class="container grid content-start gap-y-8 py-8">
-		<PageTitle>{{ t("ImprintPage.title") }}</PageTitle>
+		<PageTitle>Impressum</PageTitle>
 		<Imprint />
 	</MainContent>
 </template>

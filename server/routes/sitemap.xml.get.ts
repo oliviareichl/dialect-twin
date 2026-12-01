@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { createUrl } from "@acdh-oeaw/lib";
 import { defineEventHandler, useRuntimeConfig } from "nuxt/server";
 
-import { locales } from "@/config/i18n.config";
-
 async function getRoutes() {
 	const routes: Array<string> = [];
 
@@ -45,12 +43,10 @@ export default defineEventHandler(async (event) => {
 		throw error;
 	}));
 	const { baseUrl } = useRuntimeConfig().public.app;
-	const entries: Array<{ url: string; lastModified?: Date }> = locales.flatMap((locale) => {
-		return routes.map((pathname) => {
-			return {
-				url: String(createUrl({ baseUrl, pathname: `/${locale}${pathname}` })),
-			};
-		});
+	const entries: Array<{ url: string; lastModified?: Date }> = routes.map((pathname) => {
+		return {
+			url: String(createUrl({ baseUrl, pathname: pathname || "/" })),
+		};
 	});
 
 	const sitemap = [

@@ -1,6 +1,5 @@
 import { assert, createUrl } from "@acdh-oeaw/lib";
 
-import { defaultLocale, locales } from "@/config/i18n.config";
 import { expect, test } from "~/e2e/lib/test";
 
 assert(
@@ -48,31 +47,27 @@ test.describe("app", () => {
 			].join("\n"),
 		);
 
-		for (const locale of locales) {
-			for (const url of ["", "/imprint"]) {
-				const loc = String(
-					createUrl({
-						baseUrl,
-						pathname: ["/", locale, url].join(""),
-					}),
-				);
+		for (const pathname of ["/", "/imprint"]) {
+			const loc = String(
+				createUrl({
+					baseUrl,
+					pathname,
+				}),
+			);
 
-				expect(body.toString()).toContain(`<loc>${loc}</loc>`);
-			}
+			expect(body.toString()).toContain(`<loc>${loc}</loc>`);
 		}
 	});
 
-	test("should serve a webmanifest", async ({ createI18n, request }) => {
+	test("should serve a webmanifest", async ({ request }) => {
 		const response = await request.get("/manifest.webmanifest");
 		const body = await response.body();
 
-		const i18n = await createI18n(defaultLocale);
-
 		expect(body.toString()).toStrictEqual(
 			JSON.stringify({
-				name: i18n.t("Manifest.name"),
-				short_name: i18n.t("Manifest.short-name"),
-				description: i18n.t("Manifest.description"),
+				name: "ACDH App",
+				short_name: "ACDH App",
+				description: "ACDH App",
 				start_url: "/",
 				display: "standalone",
 				background_color: "#fff",
@@ -112,7 +107,7 @@ test.describe("app", () => {
 		test.use({ colorScheme: "no-preference" });
 
 		test("with no preference", async ({ createIndexPage }) => {
-			const { indexPage } = await createIndexPage(defaultLocale);
+			const { indexPage } = await createIndexPage();
 			await indexPage.goto();
 			// oxlint-disable-next-line playwright/no-raw-locators
 			await expect(indexPage.page.locator("html")).toHaveAttribute("data-ui-color-scheme", "light");
@@ -123,7 +118,7 @@ test.describe("app", () => {
 		test.use({ colorScheme: "light" });
 
 		test("in light mode", async ({ createIndexPage }) => {
-			const { indexPage } = await createIndexPage(defaultLocale);
+			const { indexPage } = await createIndexPage();
 			await indexPage.goto();
 			// oxlint-disable-next-line playwright/no-raw-locators
 			await expect(indexPage.page.locator("html")).toHaveAttribute("data-ui-color-scheme", "light");
@@ -134,7 +129,7 @@ test.describe("app", () => {
 		test.use({ colorScheme: "dark" });
 
 		test("in dark mode", async ({ createIndexPage }) => {
-			const { indexPage } = await createIndexPage(defaultLocale);
+			const { indexPage } = await createIndexPage();
 			await indexPage.goto();
 			// oxlint-disable-next-line playwright/no-raw-locators
 			await expect(indexPage.page.locator("html")).toHaveAttribute("data-ui-color-scheme", "dark");
@@ -142,7 +137,7 @@ test.describe("app", () => {
 	});
 
 	test("should skip to main content with skip-link", async ({ createIndexPage }) => {
-		const { indexPage } = await createIndexPage(defaultLocale);
+		const { indexPage } = await createIndexPage();
 		await indexPage.goto();
 
 		await indexPage.page.keyboard.press("Tab");
@@ -153,26 +148,24 @@ test.describe("app", () => {
 	});
 
 	test("should set `lang` attribute on `html` element", async ({ createIndexPage }) => {
-		for (const locale of locales) {
-			const { indexPage } = await createIndexPage(locale);
-			await indexPage.goto();
-			// oxlint-disable-next-line playwright/no-raw-locators
-			await expect(indexPage.page.locator("html")).toHaveAttribute("lang", locale);
-		}
+		const { indexPage } = await createIndexPage();
+		await indexPage.goto();
+		// oxlint-disable-next-line playwright/no-raw-locators
+		await expect(indexPage.page.locator("html")).toHaveAttribute("lang", "de");
 	});
 
 	test("should add aria-current attribute to nav links", async ({ createIndexPage }) => {
-		const { indexPage, i18n } = await createIndexPage(defaultLocale);
+		const { indexPage } = await createIndexPage();
 		await indexPage.goto();
 
 		const homeLink = indexPage.page
 			.getByRole("navigation")
 			.getByRole("link", {
-				name: i18n.t("AppHeader.links.home"),
+				name: "Startseite",
 			})
 			.first();
 		const imprintLink = indexPage.page.getByRole("navigation").getByRole("link", {
-			name: i18n.t("AppFooter.links.imprint"),
+			name: "Impressum",
 		});
 
 		await expect(homeLink).toHaveAttribute("aria-current", "page");

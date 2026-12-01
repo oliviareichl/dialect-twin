@@ -1,18 +1,24 @@
 <script lang="ts" setup>
-const t = useTranslations();
-
 const colorMode = useColorMode();
 
-const colorSchemes = ["system", "light", "dark"] as const;
+const colorSchemes = [
+	{ value: "system", label: "System" },
+	{ value: "light", label: "Hell" },
+	{ value: "dark", label: "Dunkel" },
+] as const;
 </script>
 
 <template>
 	<ClientOnly>
 		<label>
-			<span class="sr-only">{{ t("ColorSchemeToggle.change-color-scheme") }}</span>
+			<span class="sr-only">Farbschema ändern</span>
 			<select v-model="colorMode.preference">
-				<option v-for="colorScheme of colorSchemes" :key="colorScheme" :value="colorScheme">
-					{{ t(`ColorSchemeToggle.color-schemes.${colorScheme}`) }}
+				<option
+					v-for="colorScheme of colorSchemes"
+					:key="colorScheme.value"
+					:value="colorScheme.value"
+				>
+					{{ colorScheme.label }}
 				</option>
 			</select>
 		</label>

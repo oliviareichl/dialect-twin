@@ -5,10 +5,8 @@ import QuestionCard from "@/components/question-card.vue";
 import TwinResult from "@/components/twin-result.vue";
 import { type FormSelection, useDialectQuiz } from "@/composables/use-questionnaire";
 
-const t = useTranslations();
-
 usePageMetadata({
-	title: t("IndexPage.meta.title"),
+	title: "Startseite",
 });
 
 const {

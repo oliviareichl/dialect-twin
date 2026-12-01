@@ -3,15 +3,13 @@ import { createUrl, createUrlSearchParams } from "@acdh-oeaw/lib";
 
 const env = useRuntimeConfig();
 
-const locale = useLocale();
-
 const url = computed(() => {
 	return String(
 		createUrl({
 			baseUrl: env.public.app.imprintServiceBaseUrl,
 			pathname: `/${env.public.app.serviceId}`,
 			searchParams: createUrlSearchParams({
-				locale: locale.value,
+				locale: "de",
 				redmine: env.public.app.imprintCustomConfig,
 			}),
 		}),

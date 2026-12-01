@@ -11,21 +11,18 @@ const { error } = defineProps<{
 		  };
 }>();
 
-// const locale = useLocale();
-const t = useTranslations();
-const localePath = useLocalePath();
-
 const isNotFoundPage = computed(() => {
 	return "statusCode" in error && error.statusCode === 404;
 });
 
 /** `error.vue` is _not_ wrapped in default layout out of the box. */
 useHead({
-	titleTemplate: computed(() => {
-		return ["%s", t("DefaultLayout.meta.title")].join(" | ");
-	}),
+	htmlAttrs: {
+		lang: "de",
+	},
+	titleTemplate: "%s | ACDH App",
 	title: computed(() => {
-		return isNotFoundPage.value ? t("NotFoundPage.meta.title") : t("ErrorPage.meta.title");
+		return isNotFoundPage.value ? "Seite nicht gefunden" : "Fehler";
 	}),
 });
 
@@ -36,26 +33,24 @@ useSeoMeta({
 });
 
 function onReset() {
-	void clearError({ redirect: localePath({ name: "index" }) });
+	void clearError({ redirect: "/" });
 }
 </script>
 
 <template>
 	<MainContent class="grid min-h-full place-content-center place-items-center gap-y-3">
 		<template v-if="isNotFoundPage">
-			<PageTitle>{{ t("NotFoundPage.title") }}</PageTitle>
+			<PageTitle>Seite nicht gefunden</PageTitle>
 		</template>
 
 		<template v-else>
-			<PageTitle>{{ t("ErrorPage.title") }}</PageTitle>
+			<PageTitle>Etwas ist schief gelaufen!</PageTitle>
 			<div class="flex items-center gap-4">
 				<span>{{ "statusCode" in error ? error.statusCode : 500 }}</span>
 				<span>{{ error.message }}</span>
 			</div>
 			<div>
-				<button @click="onReset">
-					{{ t("ErrorPage.try-again") }}
-				</button>
+				<button @click="onReset">Erneut versuchen</button>
 			</div>
 		</template>
 	</MainContent>

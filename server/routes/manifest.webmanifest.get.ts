@@ -1,18 +1,9 @@
 import { defineEventHandler } from "nuxt/server";
-import { createI18n } from "vue-i18n";
-
-import de from "~/i18n/messages/de.json";
-import en from "~/i18n/messages/en.json";
-
-const locale = "en";
-const messages = { de, en } as const;
-
-const { t } = createI18n({ legacy: false, locale, messages }).global;
 
 const manifest = {
-	name: t("Manifest.name"),
-	short_name: t("Manifest.short-name"),
-	description: t("Manifest.description"),
+	name: "ACDH App",
+	short_name: "ACDH App",
+	description: "ACDH App",
 	start_url: "/",
 	display: "standalone",
 	background_color: "#fff",

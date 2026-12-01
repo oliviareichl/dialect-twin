@@ -5,7 +5,6 @@ import tailwindcss from "@tailwindcss/vite";
 import { toStandardJsonSchema } from "@valibot/to-json-schema";
 import * as v from "valibot";
 
-import { defaultLocale, files, locales } from "./app/config/i18n.config.ts";
 import oxlintGlobals from "./modules/oxlint-globals.ts";
 
 const baseUrl = process.env.NUXT_PUBLIC_APP_BASE_URL;
@@ -82,22 +81,6 @@ export default defineNuxtConfig({
 	future: {
 		compatibilityVersion: 5,
 	},
-	i18n: {
-		baseUrl,
-		defaultLocale,
-		detectBrowserLanguage: {
-			redirectOn: "root",
-		},
-		experimental: {
-			typedOptionsAndMessages: "default",
-		},
-		langDir: "messages",
-		locales: files,
-		strategy: "prefix",
-	},
-	imports: {
-		dirs: ["@/config/"],
-	},
 	modules: [
 		oxlintGlobals,
 		"@nuxt/fonts",
@@ -107,18 +90,12 @@ export default defineNuxtConfig({
 		"@nuxt/scripts",
 		"@nuxt/test-utils",
 		"@nuxtjs/color-mode",
-		"@nuxtjs/i18n",
 		"@vueuse/nuxt",
 	],
 	nitro: {
 		compressPublicAssets: true,
 		prerender: {
-			routes: [
-				"/manifest.webmanifest",
-				"/robots.txt",
-				"/sitemap.xml",
-				...locales.map((locale) => `/${locale}/opengraph-image.png`),
-			],
+			routes: ["/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/opengraph-image.png"],
 		},
 	},
 	runtimeConfig: {
@@ -158,7 +135,6 @@ export default defineNuxtConfig({
 			},
 			include: [
 				"../*.config.ts",
-				"../i18n/*.config.ts",
 				"../e2e/**/*.ts",
 				"../scripts/**/*.ts",
 				"../server/**/*.ts",

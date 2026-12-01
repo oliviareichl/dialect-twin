@@ -41,12 +41,10 @@
 	"terminal.integrated.enablePersistentSessions": false,
 	"workbench.editor.labelFormat": "medium",
 	"workbench.tree.enableStickyScroll": true,
-	"x18n.annotations": false,
 	"[markdown]": {
 		"editor.wordWrap": "on"
 	},
 	"[mdc]": {
 		"editor.wordWrap": "on"
-	},
-	"i18n-ally.localesPaths": ["i18n", "i18n/messages"]
+	}
 }

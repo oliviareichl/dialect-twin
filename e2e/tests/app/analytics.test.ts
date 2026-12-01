@@ -1,6 +1,5 @@
 import { createUrl, isNonEmptyString } from "@acdh-oeaw/lib";
 
-import { defaultLocale } from "@/config/i18n.config";
 import { expect, test } from "~/e2e/lib/test";
 
 test.describe("analytics service", () => {
@@ -19,7 +18,7 @@ test.describe("analytics service", () => {
 				pathname: "/matomo.php?**",
 			}),
 		);
-		const { indexPage, i18n } = await createIndexPage(defaultLocale);
+		const { indexPage } = await createIndexPage();
 		const { page } = indexPage;
 
 		const initialResponsePromise = page.waitForResponse(baseUrl);
@@ -31,7 +30,7 @@ test.describe("analytics service", () => {
 		);
 
 		const responsePromise = page.waitForResponse(baseUrl);
-		await page.getByRole("link", { name: i18n.t("AppFooter.links.imprint") }).click();
+		await page.getByRole("link", { name: "Impressum" }).click();
 		const response = await responsePromise;
 		expect(response.status()).toBe(204);
 	});
