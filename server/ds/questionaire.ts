@@ -257,10 +257,10 @@ async function maybeCleanWithLlm(
 		return { cleaned: trimmed, usedLlm: false };
 	}
 
-	const isMultiWord = trimmed.includes(" ");
-	if (!question.isSentencePrompt && !isMultiWord) {
-		return { cleaned: trimmed, usedLlm: false };
-	}
+	//const isMultiWord = trimmed.includes(" ");
+	//if (!question.isSentencePrompt && !isMultiWord) {
+	//	return { cleaned: trimmed, usedLlm: false };
+	//}
 
 	const llmResult = await dhinfraChatCompletion({
 		model: "deepseek-v4.1-flash",
