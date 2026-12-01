@@ -127,9 +127,9 @@ const feedbackNote = computed(() => {
 						class="flex flex-wrap items-center gap-2 font-serif text-[10px] font-semibold tracking-[0.2em] sm:gap-3 sm:text-xs"
 					>
 						<span>FRAGE {{ step }}/{{ maxSteps }}</span>
-						<span class="border border-[#252923]/30 px-2 py-0.5 text-[10px] uppercase">
+						<!-- <span class="border border-[#252923]/30 px-2 py-0.5 text-[10px] uppercase">
 							{{ question.form }}
-						</span>
+						</span> -->
 					</div>
 
 					<div

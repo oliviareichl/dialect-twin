@@ -224,10 +224,7 @@ const runnersProgress = ref(0);
 const finaleProgress = ref(0);
 
 const chapters = computed(() => {
-	const raw: Array<{ id: string; label: string }> = [
-		{ id: "overview", label: "Überblick" },
-		{ id: "origin", label: "Herkunft" },
-	];
+	const raw: Array<{ id: string; label: string }> = [{ id: "overview", label: "Überblick" }];
 	if (answerComparisons.value.length > 0) {
 		raw.push({ id: "comparison", label: "Wortvergleich" });
 	}
@@ -235,7 +232,7 @@ const chapters = computed(() => {
 		raw.push({ id: "words", label: "Schlüsselwörter" });
 	}
 	if (runnerUpTwins.value.length > 0) {
-		raw.push({ id: "runners", label: "Verwandte" });
+		raw.push({ id: "runners", label: "Sprachliche Nachbarn" });
 	}
 	if (regionBars.value.length > 0) {
 		raw.push({ id: "regions", label: "Regionen" });
@@ -775,7 +772,7 @@ onBeforeUnmount(() => {
 									{{ primaryTwin.birthDecade ?? "—" }}
 								</p>
 								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word">
-									{{ primaryTwin.answeredCount }} Antworten im Korpus
+									{{ primaryTwin.answeredCount }} Antworten im gesamten Datensatz
 								</p>
 							</div>
 
@@ -785,15 +782,12 @@ onBeforeUnmount(() => {
 								<p
 									class="font-serif text-[9px] font-semibold tracking-[0.12em] text-[#252923]/65 sm:text-[10px] sm:tracking-[0.2em]"
 								>
-									GEMEINSAM
+									GEMEINSAME ANTWORTEN
 								</p>
 								<p
 									class="mt-2 font-['Bodoni_Moda',serif] text-2xl font-bold leading-none tracking-[-0.04em] tabular-nums sm:text-4xl"
 								>
 									{{ primaryTwin.sharedAnswersCount }} / {{ primaryTwin.comparableAnswersCount }}
-								</p>
-								<p class="mt-1.5 font-serif text-[11px] text-[#252923]/65 wrap-break-word">
-									{{ signatureWords.length }} typische Schlüsselwörter
 								</p>
 							</div>
 						</div>
@@ -814,7 +808,7 @@ onBeforeUnmount(() => {
 								<p
 									class="mt-2 font-['Cormorant_Garamond',serif] text-xl font-semibold leading-tight wrap-break-word sm:text-3xl"
 								>
-									{{ formatGender(primaryTwin.gender) ?? "—" }}
+									{{ formatGender(primaryTwin.gender) ?? "Keine Angabe" }}
 								</p>
 							</div>
 
@@ -878,127 +872,6 @@ onBeforeUnmount(() => {
 							<span>SCROLLE FÜR ALLE FAKTEN</span>
 							<span class="scroll-cue-arrow text-base text-[#8470ff]">↓</span>
 						</button>
-					</div>
-				</section>
-
-				<!-- ACT 3 — CHAPTER 01: HERKUNFT & PROFIL -->
-				<section
-					ref="originRef"
-					class="relative flex min-h-svh w-full items-center px-4 py-16 sm:px-10 sm:py-20 lg:pr-28"
-				>
-					<div
-						class="mx-auto grid w-full min-w-0 max-w-6xl gap-8 sm:gap-10 md:grid-cols-12 md:items-end"
-						:style="{
-							opacity: 0.2 + originProgress * 0.8,
-							transform: `translate3d(0, ${(1 - originProgress) * 44}px, 0)`,
-						}"
-					>
-						<div class="min-w-0 md:col-span-7">
-							<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
-								01 / HERKUNFT & PROFIL
-							</p>
-							<h2
-								class="mt-4 font-['Cormorant_Garamond',serif] text-[clamp(2.1rem,8.5vw,6.2rem)] font-normal leading-[0.9] tracking-[-0.045em] wrap-break-word hyphens-auto sm:text-[clamp(2.8rem,7vw,6.2rem)]"
-							>
-								Zuhause in
-								<span class="font-['Bodoni_Moda',serif] font-bold italic">
-									{{ primaryTwin.ort ?? primaryTwin.bundesland }}
-								</span>
-							</h2>
-							<p
-								class="mt-6 max-w-xl font-['Cormorant_Garamond',serif] text-xl leading-relaxed text-[#252923]/85 wrap-break-word sm:text-3xl"
-							>
-								Deine Antworten passen am stärksten zu {{ formatSpeakerPhrase(primaryTwin) }} aus
-								<strong>{{ primaryTwin.ort ?? primaryTwin.bundesland }}</strong>
-								<template v-if="hasDistinctOrt"> ({{ primaryTwin.bundesland }})</template>
-								<template v-if="primaryTwin.birthDecade">
-									aus den <strong>{{ primaryTwin.birthDecade }}</strong> Jahren
-								</template>
-								<template v-if="primaryTwin.dialectName">
-									mit der Selbstbezeichnung <em>„{{ primaryTwin.dialectName }}“</em>
-								</template>
-								.
-								<template v-if="primaryTwin.isStudent === true && primaryTwin.jobDescription">
-									Dein Zwilling studiert <strong>{{ primaryTwin.jobDescription }}</strong>.
-								</template>
-								<template v-else-if="primaryTwin.isStudent === true">
-									Dein Zwilling studiert derzeit.
-								</template>
-								<template v-else-if="primaryTwin.jobDescription">
-									{{ formatOccupationLabel(primaryTwin.isStudent) }}:
-									<strong>{{ primaryTwin.jobDescription }}</strong>.
-								</template>
-							</p>
-						</div>
-
-						<div class="min-w-0 md:col-span-5">
-							<div class="border border-[#252923]/25 bg-[#E5E7E7]/76 p-5 backdrop-blur-md sm:p-8">
-								<p class="font-serif text-[10px] font-semibold tracking-[0.22em] text-[#252923]/60">
-									STECKBRIEF DES ZWILLINGS
-								</p>
-								<dl class="mt-5 divide-y divide-[#252923]/15 font-serif text-sm">
-									<div class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">Ort</dt>
-										<dd class="min-w-0 text-right font-semibold wrap-break-word">
-											{{ primaryTwin.ort ?? "—" }}
-										</dd>
-									</div>
-									<div v-if="primaryTwin.plz" class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">Postleitzahl</dt>
-										<dd class="min-w-0 text-right font-mono text-xs font-semibold tabular-nums">
-											{{ primaryTwin.plz }}
-										</dd>
-									</div>
-									<div class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">Bundesland</dt>
-										<dd class="min-w-0 text-right font-semibold wrap-break-word">
-											{{ primaryTwin.bundesland }}
-										</dd>
-									</div>
-									<div class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">Dialekt</dt>
-										<dd class="min-w-0 text-right font-semibold wrap-break-word">
-											{{ primaryTwin.dialectName ?? "—" }}
-										</dd>
-									</div>
-									<div class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">Geburtsjahrzehnt</dt>
-										<dd class="min-w-0 text-right font-semibold wrap-break-word">
-											{{ primaryTwin.birthDecade ?? "—" }}
-										</dd>
-									</div>
-									<div v-if="primaryTwin.gender" class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">Geschlecht</dt>
-										<dd class="min-w-0 text-right font-semibold wrap-break-word">
-											{{ formatGender(primaryTwin.gender) }}
-										</dd>
-									</div>
-									<div
-										v-if="primaryTwin.isStudent !== null"
-										class="flex justify-between gap-4 py-3"
-									>
-										<dt class="shrink-0 text-[#252923]/65">Studierend</dt>
-										<dd class="min-w-0 text-right font-semibold wrap-break-word">
-											{{ primaryTwin.isStudent ? "Ja" : "Nein" }}
-										</dd>
-									</div>
-									<div v-if="primaryTwin.jobDescription" class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">
-											{{ formatOccupationLabel(primaryTwin.isStudent) }}
-										</dt>
-										<dd class="min-w-0 text-right font-semibold wrap-break-word hyphens-auto">
-											{{ primaryTwin.jobDescription }}
-										</dd>
-									</div>
-									<div class="flex justify-between gap-4 py-3">
-										<dt class="shrink-0 text-[#252923]/65">Antworten im Datensatz</dt>
-										<dd class="min-w-0 text-right font-semibold">
-											{{ primaryTwin.answeredCount }} Fragen
-										</dd>
-									</div>
-								</dl>
-							</div>
-						</div>
 					</div>
 				</section>
 
@@ -1205,11 +1078,6 @@ onBeforeUnmount(() => {
 									>
 										{{ formatVariableLabel(activeWord.variable) }}
 									</span>
-									<span
-										class="shrink-0 border border-[#252923]/25 px-2.5 py-0.5 font-mono text-[11px] text-[#252923]/70"
-									>
-										{{ activeWord.questionId }}
-									</span>
 								</div>
 
 								<h3
@@ -1386,7 +1254,9 @@ onBeforeUnmount(() => {
 												>{{ twin.sharedAnswersCount }}/{{ twin.comparableAnswersCount }}</strong
 											>
 										</span>
-										<span>Korpus: <strong>{{ twin.answeredCount }}</strong> Antworten</span>
+										<span
+											>Gesamter Datensatz: <strong>{{ twin.answeredCount }}</strong> Antworten</span
+										>
 										<span class="font-mono text-[11px] break-all">{{ twin.anonCode }}</span>
 									</div>
 
@@ -1596,7 +1466,7 @@ onBeforeUnmount(() => {
 						}"
 					>
 						<p class="font-serif text-xs font-semibold tracking-[0.22em] text-[#8470ff]">
-							{{ getChapterCode("finale") }} / DEIN DIALEKT-PROFIL
+							{{ getChapterCode("finale") }} / DEIN DIALEKT-ZWILLING
 						</p>
 						<h2
 							class="mt-4 font-['Bodoni_Moda',serif] text-[clamp(2rem,7.5vw,5.5rem)] font-extrabold leading-[0.88] tracking-[-0.055em] wrap-break-word hyphens-auto sm:text-[clamp(2.6rem,7vw,5.5rem)] sm:tracking-[-0.065em]"
@@ -1612,7 +1482,7 @@ onBeforeUnmount(() => {
 						>
 							{{ formatPercent(primaryTwin.matchScore) }} Übereinstimmung ·
 							{{ primaryTwin.dialectName ?? "Dialekt" }} ·
-							{{ primaryTwin.birthDecade ?? "Korpus-Profil" }}
+							{{ primaryTwin.birthDecade ?? "Keine Angabe" }}
 							<template v-if="primaryTwin.gender">
 								· {{ formatGender(primaryTwin.gender) }}
 							</template>
@@ -1681,7 +1551,7 @@ onBeforeUnmount(() => {
 						class="mt-5 font-serif text-sm leading-relaxed text-[#252923]/80 wrap-break-word sm:text-base"
 					>
 						{{ stopReasonLabel }}. Es wurden {{ props.result.recognizedCount }} von
-						{{ props.result.stepsTaken }} Antworten im Dialekt-Korpus erkannt.
+						{{ props.result.stepsTaken }} Antworten im Dialekt-Datensatz erkannt.
 					</p>
 					<div class="mt-8">
 						<button

@@ -77,11 +77,11 @@ function onHeroKeyDown(event: KeyboardEvent) {
 	controls[nextIndex]?.focus({ preventScroll: true });
 }
 
-const formOptions: Array<{ value: FormSelection; label: string }> = [
-	{ value: "random", label: "ZUFÄLLIG" },
-	{ value: "FB1", label: "FB 1 (41)" },
-	{ value: "FB2", label: "FB 2 (26)" },
-];
+// const formOptions: Array<{ value: FormSelection; label: string }> = [
+// 	{ value: "random", label: "ZUFÄLLIG" },
+// 	{ value: "FB1", label: "FB 1 (41)" },
+// 	{ value: "FB2", label: "FB 2 (26)" },
+// ];
 
 async function handleSubmit() {
 	const current = answer.value.trim();
@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
 			<div
 				class="absolute bottom-[8%] left-[7%] right-[7%] z-20 flex flex-col items-start gap-3 pt-4 sm:bottom-[18%] sm:right-auto"
 			>
-				<div class="flex flex-wrap items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
+				<!-- <div class="flex flex-wrap items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
 					<button
 						v-for="(opt, index) in formOptions"
 						:key="opt.value"
@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
 					>
 						{{ opt.label }}
 					</button>
-				</div>
+				</div> -->
 
 				<button
 					ref="startButtonRef"
