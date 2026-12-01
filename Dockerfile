@@ -17,6 +17,7 @@ ENV PATH="${PNPM_HOME}/bin:${PATH}"
 RUN npm install --global "pnpm@${PNPM_VERSION:?required}"
 
 RUN mkdir /app && chown -R node:node /app
+RUN mkdir /pnpm && chown -R node:node /pnpm
 WORKDIR /app
 
 USER node
