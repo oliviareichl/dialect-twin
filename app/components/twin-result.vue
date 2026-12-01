@@ -159,6 +159,9 @@ const displayedProbability = ref(0);
 
 // Lenis scrollytelling state
 const rootRef = ref<HTMLElement | null>(null);
+const introRef = ref<HTMLElement | null>(null);
+const fallbackRef = ref<HTMLElement | null>(null);
+const chapterNavRef = ref<HTMLElement | null>(null);
 const overviewRef = ref<HTMLElement | null>(null);
 const originRef = ref<HTMLElement | null>(null);
 const comparisonRef = ref<HTMLElement | null>(null);
@@ -186,14 +189,14 @@ const chapters = computed(() => {
 	if (answerComparisons.value.length > 0) {
 		raw.push({ id: "comparison", label: "Wortvergleich" });
 	}
-	if (regionBars.value.length > 0) {
-		raw.push({ id: "regions", label: "Regionen" });
-	}
 	if (signatureWords.value.length > 0) {
 		raw.push({ id: "words", label: "Schlüsselwörter" });
 	}
 	if (runnerUpTwins.value.length > 0) {
 		raw.push({ id: "runners", label: "Verwandte" });
+	}
+	if (regionBars.value.length > 0) {
+		raw.push({ id: "regions", label: "Regionen" });
 	}
 	raw.push({ id: "finale", label: "Fazit" });
 	return raw.map((item, idx) => ({
@@ -369,7 +372,75 @@ function startIntroSequence() {
 	timers.push(exitTimer);
 }
 
+const FOCUSABLE_SELECTOR =
+	'button:not([disabled]):not([tabindex="-1"]), a[href]:not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container: HTMLElement | null): Array<HTMLElement> {
+	if (!container) return [];
+	return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+		if (el.closest("[inert]")) return false;
+		const style = window.getComputedStyle(el);
+		if (style.display === "none" || style.visibility === "hidden") return false;
+		return el.getClientRects().length > 0;
+	});
+}
+
+function getCurrentScrollContextElement(): HTMLElement | null {
+	if (phase.value === "intro") return introRef.value;
+	if (!primaryTwin.value) return fallbackRef.value;
+
+	const vh = window.innerHeight || 1;
+	const probeY = vh * 0.45;
+	let currentEl: HTMLElement | null = overviewRef.value;
+
+	for (const chapter of chapters.value) {
+		const el = getChapterElement(chapter.id);
+		if (!el) continue;
+		if (el.getBoundingClientRect().top <= probeY) {
+			currentEl = el;
+		}
+	}
+
+	return currentEl;
+}
+
+function onResultKeyDown(event: KeyboardEvent) {
+	if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) {
+		return;
+	}
+
+	event.preventDefault();
+
+	const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	const contextEl =
+		activeEl && chapterNavRef.value?.contains(activeEl)
+			? chapterNavRef.value
+			: getCurrentScrollContextElement();
+
+	const controls = getFocusableElements(contextEl);
+	if (controls.length === 0) return;
+
+	const currentIndex = activeEl ? controls.indexOf(activeEl) : -1;
+	const nextIndex =
+		currentIndex === -1
+			? event.shiftKey
+				? controls.length - 1
+				: 0
+			: event.shiftKey
+				? (currentIndex - 1 + controls.length) % controls.length
+				: (currentIndex + 1) % controls.length;
+
+	controls[nextIndex]?.focus({ preventScroll: true });
+}
+
+function blurActiveElement() {
+	if (document.activeElement instanceof HTMLElement) {
+		document.activeElement.blur();
+	}
+}
+
 function replayIntro() {
+	blurActiveElement();
 	if (rootRef.value) {
 		$lenis?.scrollTo(rootRef.value, {
 			duration: 0.9,
@@ -388,6 +459,7 @@ function scrollToChapter(index: number) {
 	if (!chapter) return;
 	const target = getChapterElement(chapter.id);
 	if (!target) return;
+	blurActiveElement();
 	$lenis?.start();
 	$lenis?.scrollTo(target, { duration: 1.25, force: true });
 }
@@ -415,6 +487,7 @@ onMounted(() => {
 		unsubscribeLenis = $lenis.on("scroll", handleLenisScroll);
 	}
 	window.addEventListener("resize", onWindowResize);
+	window.addEventListener("keydown", onResultKeyDown);
 	startIntroSequence();
 });
 
@@ -432,6 +505,7 @@ onBeforeUnmount(() => {
 	unsubscribeLenis?.();
 	unsubscribeLenis = null;
 	window.removeEventListener("resize", onWindowResize);
+	window.removeEventListener("keydown", onResultKeyDown);
 });
 </script>
 
@@ -453,6 +527,7 @@ onBeforeUnmount(() => {
 			<!-- ACT 1: Dramatic Centered Intro Reveal ("Und dein Dialekt Zwilling ist....") -->
 			<section
 				v-if="phase === 'intro'"
+				ref="introRef"
 				class="relative flex h-svh w-full flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-6"
 			>
 				<div
@@ -511,7 +586,7 @@ onBeforeUnmount(() => {
 
 				<button
 					type="button"
-					class="absolute bottom-8 right-[5%] border border-[#252923]/40 bg-[#E5E7E7]/65 px-4 py-2 font-serif text-[10px] font-semibold tracking-[0.2em] backdrop-blur-sm transition-colors hover:border-[#252923] hover:bg-[#252923] hover:text-[#E5E7E7] sm:text-xs"
+					class="absolute bottom-8 right-[5%] border border-[#252923]/40 bg-[#E5E7E7]/65 px-4 py-2 font-serif text-[10px] font-semibold tracking-[0.2em] backdrop-blur-sm transition-all hover:border-[#252923] hover:bg-[#252923] hover:text-[#E5E7E7] focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff]/60 sm:text-xs"
 					@click="finishIntro"
 				>
 					ÜBERSPRINGEN →
@@ -522,6 +597,7 @@ onBeforeUnmount(() => {
 			<template v-else-if="primaryTwin">
 				<!-- Sticky Side Chapter Navigation (Desktop) -->
 				<nav
+					ref="chapterNavRef"
 					aria-label="Fakten-Kapitel"
 					class="pointer-events-auto fixed right-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-end gap-3 lg:flex"
 				>
@@ -702,7 +778,7 @@ onBeforeUnmount(() => {
 					>
 						<button
 							type="button"
-							class="group flex flex-col items-center gap-2 font-serif text-[11px] font-semibold tracking-[0.22em] text-[#252923]/80 transition-colors hover:text-[#252923]"
+							class="group flex flex-col items-center gap-2 font-serif text-[11px] font-semibold tracking-[0.22em] text-[#252923]/80 transition-colors hover:text-[#252923] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-4 focus-visible:ring-offset-[#E5E7E7]"
 							@click="scrollToChapter(1)"
 						>
 							<span>SCROLLE FÜR ALLE FAKTEN</span>
@@ -1066,7 +1142,7 @@ onBeforeUnmount(() => {
 								v-for="(item, idx) in signatureWords"
 								:key="item.questionId"
 								type="button"
-								class="max-w-full border px-2.5 py-1.5 font-serif text-[11px] tracking-[0.12em] transition-all duration-300 wrap-break-word sm:px-3.5 sm:py-2 sm:text-xs sm:tracking-[0.14em]"
+								class="max-w-full border px-2.5 py-1.5 font-serif text-[11px] tracking-[0.12em] transition-all duration-300 wrap-break-word focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] sm:px-3.5 sm:py-2 sm:text-xs sm:tracking-[0.14em]"
 								:class="
 									activeWordIndex === idx
 										? 'border-[#252923] bg-[#252923] text-[#E5E7E7]'
@@ -1391,7 +1467,7 @@ onBeforeUnmount(() => {
 						<div class="mt-9 flex flex-wrap items-center justify-center gap-3">
 							<button
 								type="button"
-								class="group max-w-full border border-[#252923] bg-[#252923] px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] sm:px-8 sm:py-4 sm:text-sm"
+								class="group max-w-full border border-[#252923] bg-[#252923] px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] sm:px-8 sm:py-4 sm:text-sm"
 								@click="emit('restart')"
 							>
 								<span class="flex items-center gap-4">
@@ -1402,7 +1478,7 @@ onBeforeUnmount(() => {
 
 							<button
 								type="button"
-								class="max-w-full border border-[#252923]/50 bg-[#E5E7E7]/70 px-5 py-3.5 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923] transition-colors hover:border-[#252923] hover:bg-[#252923] hover:text-[#E5E7E7] sm:px-6 sm:py-4 sm:text-sm"
+								class="max-w-full border border-[#252923]/50 bg-[#E5E7E7]/70 px-5 py-3.5 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923] transition-all hover:border-[#252923] hover:bg-[#252923] hover:text-[#E5E7E7] focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] sm:px-6 sm:py-4 sm:text-sm"
 								@click="replayIntro"
 							>
 								INTRO WIEDERHOLEN
@@ -1410,7 +1486,7 @@ onBeforeUnmount(() => {
 
 							<button
 								type="button"
-								class="max-w-full border border-[#252923]/30 px-5 py-3.5 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923]/80 transition-colors hover:border-[#252923] hover:text-[#252923] sm:py-4 sm:text-sm"
+								class="max-w-full border border-[#252923]/30 px-5 py-3.5 font-serif text-xs font-semibold tracking-[0.18em] text-[#252923]/80 transition-all hover:border-[#252923] hover:text-[#252923] focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] sm:py-4 sm:text-sm"
 								@click="scrollToChapter(0)"
 							>
 								NACH OBEN ↑
@@ -1423,6 +1499,7 @@ onBeforeUnmount(() => {
 			<!-- Fallback when insufficient dialect signal was detected -->
 			<section
 				v-else
+				ref="fallbackRef"
 				class="relative flex min-h-svh w-full flex-col items-center justify-center px-4 py-16 text-center sm:px-10"
 			>
 				<div
@@ -1446,7 +1523,7 @@ onBeforeUnmount(() => {
 					<div class="mt-8">
 						<button
 							type="button"
-							class="group max-w-full border border-[#252923] bg-[#252923] px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] sm:px-8 sm:py-4 sm:text-sm"
+							class="group max-w-full border border-[#252923] bg-[#252923] px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] text-[#E5E7E7] transition-all duration-300 hover:bg-[#41483e] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] sm:px-8 sm:py-4 sm:text-sm"
 							@click="emit('restart')"
 						>
 							<span class="flex items-center gap-4">

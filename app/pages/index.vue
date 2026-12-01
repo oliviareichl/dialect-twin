@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
+
 import QuestionCard from "@/components/question-card.vue";
 import TwinResult from "@/components/twin-result.vue";
 import { type FormSelection, useDialectQuiz } from "@/composables/use-questionnaire";
@@ -27,10 +29,55 @@ const {
 const { $lenis } = useNuxtApp();
 
 const questionSection = ref<HTMLElement | null>(null);
+const questionCardRef = ref<InstanceType<typeof QuestionCard> | null>(null);
 const resultSection = ref<HTMLElement | null>(null);
+const startButtonRef = ref<HTMLButtonElement | null>(null);
+const formButtonRefs = ref<Array<HTMLButtonElement | null>>([]);
 const answer = ref("");
 const visible = ref(false);
 const started = ref(false);
+const isQuizActive = computed(() => started.value && !!question.value && !result.value);
+
+function setFormButtonRef(index: number, el: Element | ComponentPublicInstance | null) {
+	formButtonRefs.value[index] = el instanceof HTMLButtonElement ? el : null;
+}
+
+function getHeroFocusableControls(): Array<HTMLButtonElement> {
+	const candidates = [startButtonRef.value, ...formButtonRefs.value];
+	return candidates.filter((el): el is HTMLButtonElement => Boolean(el && !el.disabled));
+}
+
+function onHeroKeyDown(event: KeyboardEvent) {
+	if (
+		started.value ||
+		result.value ||
+		event.key !== "Tab" ||
+		event.ctrlKey ||
+		event.metaKey ||
+		event.altKey
+	) {
+		return;
+	}
+
+	event.preventDefault();
+
+	const controls = getHeroFocusableControls();
+	if (controls.length === 0) return;
+
+	const activeEl = document.activeElement;
+	const currentIndex = controls.findIndex((el) => el === activeEl);
+
+	const nextIndex =
+		currentIndex === -1
+			? event.shiftKey
+				? controls.length - 1
+				: 0
+			: event.shiftKey
+				? (currentIndex - 1 + controls.length) % controls.length
+				: (currentIndex + 1) % controls.length;
+
+	controls[nextIndex]?.focus({ preventScroll: true });
+}
 
 const formOptions: Array<{ value: FormSelection; label: string }> = [
 	{ value: "random", label: "ZUFÄLLIG" },
@@ -73,6 +120,7 @@ watch(
 );
 
 onMounted(async () => {
+	window.addEventListener("keydown", onHeroKeyDown);
 	$lenis.stop();
 	visible.value = true;
 	await startSession();
@@ -90,6 +138,7 @@ function startQuestionnaire() {
 		duration: 1.5,
 		onComplete: () => {
 			$lenis.stop();
+			questionCardRef.value?.focusInput();
 		},
 	});
 }
@@ -106,19 +155,24 @@ async function handleRestart() {
 			force: true,
 			onComplete: () => {
 				$lenis.stop();
+				questionCardRef.value?.focusInput();
 			},
 		});
 	}
 }
 
 onBeforeUnmount(() => {
+	window.removeEventListener("keydown", onHeroKeyDown);
 	$lenis.start();
 });
 </script>
 
 <template>
 	<MainContent class="text-[#252923]">
-		<section class="relative min-h-svh w-full overflow-hidden">
+		<section
+			:inert="isQuizActive || Boolean(result)"
+			class="relative min-h-svh w-full overflow-hidden"
+		>
 			<div class="absolute inset-0 z-0">
 				<ClientOnly>
 					<ModelViewer modelName="austria_map" />
@@ -159,11 +213,12 @@ onBeforeUnmount(() => {
 			>
 				<div class="flex flex-wrap items-center gap-1.5 font-serif text-[10px] tracking-[0.16em]">
 					<button
-						v-for="opt in formOptions"
+						v-for="(opt, index) in formOptions"
 						:key="opt.value"
+						:ref="(el) => setFormButtonRef(index, el)"
 						type="button"
 						:disabled="pending"
-						class="border px-2.5 py-1 transition-colors"
+						class="border px-2.5 py-1 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-1 focus-visible:ring-offset-[#E5E7E7]"
 						:class="
 							preferredForm === opt.value
 								? 'border-[#252923] bg-[#252923] text-[#E5E7E7]'
@@ -176,9 +231,10 @@ onBeforeUnmount(() => {
 				</div>
 
 				<button
+					ref="startButtonRef"
 					type="button"
 					:disabled="pending || !question"
-					class="group max-w-full border border-[#252923] bg-[#E5E7E7]/70 px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] disabled:opacity-50 sm:px-8 sm:py-4 sm:text-sm"
+					class="group max-w-full border border-[#252923] bg-[#E5E7E7]/70 px-6 py-3.5 font-serif text-xs font-semibold tracking-[0.2em] backdrop-blur-xs transition-all duration-300 hover:bg-[#252923] hover:text-[#E5E7E7] focus-visible:bg-[#252923] focus-visible:text-[#E5E7E7] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:px-8 sm:py-4 sm:text-sm"
 					@click="startQuestionnaire"
 				>
 					<span class="flex items-center gap-4 sm:gap-5">
@@ -196,14 +252,17 @@ onBeforeUnmount(() => {
 		<section
 			v-if="question"
 			ref="questionSection"
+			:inert="!isQuizActive"
 			class="relative z-10 min-h-[100svh] w-full overflow-hidden bg-[#E5E7E7]"
 		>
 			<QuestionCard
+				ref="questionCardRef"
 				v-model:answer="answer"
 				:question="question"
 				:step="step"
 				:max-steps="maxSteps"
 				:pending="pending"
+				:active="isQuizActive"
 				:progress="progress"
 				:last-answer="lastAnswer"
 				:error-message="errorMessage"

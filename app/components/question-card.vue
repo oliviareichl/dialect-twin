@@ -11,6 +11,7 @@ const props = defineProps<{
 	step: number;
 	maxSteps: number;
 	pending: boolean;
+	active: boolean;
 	progress: QuizProgressDTO;
 	lastAnswer: LastAnswerFeedback | null;
 	errorMessage: string | null;
@@ -22,6 +23,75 @@ const emit = defineEmits<{
 	submit: [];
 	skip: [];
 }>();
+
+const inputRef = ref<HTMLInputElement | null>(null);
+const skipButtonRef = ref<HTMLButtonElement | null>(null);
+const submitButtonRef = ref<HTMLButtonElement | null>(null);
+
+function focusInput() {
+	const input = inputRef.value;
+	if (!input || input.disabled || props.pending) return;
+	if (document.activeElement !== input) {
+		input.focus({ preventScroll: true });
+	}
+}
+
+function getFocusableControls(): Array<HTMLInputElement | HTMLButtonElement> {
+	const candidates = [inputRef.value, skipButtonRef.value, submitButtonRef.value];
+	return candidates.filter((el): el is HTMLInputElement | HTMLButtonElement =>
+		Boolean(el && !el.disabled),
+	);
+}
+
+function onWindowKeyDown(event: KeyboardEvent) {
+	if (!props.active || event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) {
+		return;
+	}
+
+	event.preventDefault();
+
+	const controls = getFocusableControls();
+	if (controls.length === 0) return;
+
+	const activeEl = document.activeElement;
+	const currentIndex = controls.findIndex((el) => el === activeEl);
+
+	const nextIndex =
+		currentIndex === -1
+			? event.shiftKey
+				? controls.length - 1
+				: 0
+			: event.shiftKey
+				? (currentIndex - 1 + controls.length) % controls.length
+				: (currentIndex + 1) % controls.length;
+
+	controls[nextIndex]?.focus({ preventScroll: true });
+}
+
+watch(
+	[() => props.active, () => props.question.id, () => props.step, () => props.pending],
+	async ([active, , , pending]) => {
+		if (!active || pending) return;
+		await nextTick();
+		focusInput();
+	},
+	{ flush: "post" },
+);
+
+onMounted(() => {
+	window.addEventListener("keydown", onWindowKeyDown);
+	if (props.active && !props.pending) {
+		void nextTick().then(focusInput);
+	}
+});
+
+onBeforeUnmount(() => {
+	window.removeEventListener("keydown", onWindowKeyDown);
+});
+
+defineExpose({
+	focusInput,
+});
 
 const confidencePercent = computed(() =>
 	Math.min(100, Math.max(0, Math.round(props.progress.regionalConfidence * 100))),
@@ -118,6 +188,7 @@ const feedbackNote = computed(() => {
 				@submit.prevent="emit('submit')"
 			>
 				<input
+					ref="inputRef"
 					v-model="answer"
 					type="text"
 					:disabled="pending"
@@ -127,23 +198,25 @@ const feedbackNote = computed(() => {
 							: 'Ihre Antwort im Dialekt ...'
 					"
 					autocomplete="off"
-					class="w-full min-w-0 flex-1 border border-[#252923]/50 bg-transparent px-4 py-2.5 font-serif text-base italic outline-none transition-colors placeholder:text-[#252923]/40 focus:border-[#252923] disabled:opacity-50 sm:py-3 sm:text-xl"
+					class="w-full min-w-0 flex-1 border border-[#252923]/50 bg-transparent px-4 py-2.5 font-serif text-base italic outline-hidden transition-colors placeholder:text-[#252923]/40 focus:border-[#8470ff] focus:ring-1 focus:ring-[#8470ff] disabled:opacity-50 sm:py-3 sm:text-xl"
 				/>
 
 				<div class="flex min-w-0 gap-2 sm:gap-3">
 					<button
+						ref="skipButtonRef"
 						type="button"
 						:disabled="pending"
-						class="shrink-0 border border-[#252923]/50 px-3.5 py-2.5 font-serif text-[11px] tracking-[0.12em] text-[#252923] transition-colors hover:border-[#252923] hover:bg-[#252923]/10 disabled:opacity-50 sm:px-5 sm:py-3 sm:text-sm sm:tracking-[0.16em]"
+						class="shrink-0 border border-[#252923]/50 px-3.5 py-2.5 font-serif text-[11px] tracking-[0.12em] text-[#252923] transition-all hover:border-[#252923] hover:bg-[#252923]/10 focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff]/45 disabled:opacity-50 sm:px-5 sm:py-3 sm:text-sm sm:tracking-[0.16em]"
 						@click="emit('skip')"
 					>
 						ÜBERSPRINGEN
 					</button>
 
 					<button
+						ref="submitButtonRef"
 						type="submit"
 						:disabled="pending || !answer.trim()"
-						class="group flex min-w-0 flex-1 items-center justify-center gap-2.5 bg-[#252923] px-4 py-2.5 font-serif text-[11px] tracking-[0.16em] text-[#E5E7E7] transition-colors hover:bg-[#41483e] disabled:opacity-50 sm:flex-none sm:gap-4 sm:px-7 sm:py-3 sm:text-sm sm:tracking-[0.2em]"
+						class="group flex min-w-0 flex-1 items-center justify-center gap-2.5 bg-[#252923] px-4 py-2.5 font-serif text-[11px] tracking-[0.16em] text-[#E5E7E7] transition-all hover:bg-[#41483e] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E5E7E7] disabled:opacity-50 sm:flex-none sm:gap-4 sm:px-7 sm:py-3 sm:text-sm sm:tracking-[0.2em]"
 					>
 						<span>{{ pending ? "PRÜFE ..." : "WEITER" }}</span>
 						<span class="transition-transform group-hover:translate-x-1.5">→</span>

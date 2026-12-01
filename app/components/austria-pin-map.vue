@@ -717,6 +717,7 @@ onBeforeUnmount(() => {
 					:key="pin.id"
 					:ref="(el) => setLabelRef(pin.id, el)"
 					type="button"
+					tabindex="-1"
 					style="visibility: hidden"
 					class="pin-line-label pointer-events-auto absolute left-0 top-0 whitespace-nowrap font-['Cormorant_Garamond',serif] text-base font-semibold leading-none tracking-[-0.01em] transition-[color,opacity] duration-200 sm:text-lg"
 					:class="
@@ -751,7 +752,7 @@ onBeforeUnmount(() => {
 				v-for="pin in resolvedPins"
 				:key="pin.id"
 				type="button"
-				class="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 border px-3 py-1.5 text-left font-serif text-[11px] tracking-[0.12em] transition-all duration-200"
+				class="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 border px-3 py-1.5 text-left font-serif text-[11px] tracking-[0.12em] transition-all duration-200 focus-visible:border-[#8470ff] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#8470ff]/60"
 				:class="
 					activePinId === pin.id
 						? 'border-[#8470ff] bg-[#8470ff]/12 text-[#252923]'
