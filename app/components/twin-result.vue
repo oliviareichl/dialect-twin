@@ -26,6 +26,8 @@ const runnerUpTwins = computed<TwinDTO[]>(() => {
 	return props.result.twins.slice(1);
 });
 
+const leadingRegion = computed(() => props.result.regions[0] ?? null);
+
 const hasDistinctOrt = computed(() => {
 	const twin = primaryTwin.value;
 	return Boolean(twin?.ort && twin.ort !== twin.bundesland);
@@ -199,7 +201,7 @@ function clearScheduledTimers() {
 }
 
 function animateProbabilityCountUp() {
-	const target = (primaryTwin.value?.probability ?? 0) * 100;
+	const target = (primaryTwin.value?.matchScore ?? 0) * 100;
 	const duration = 1100;
 	const start = performance.now();
 
@@ -742,7 +744,7 @@ onBeforeUnmount(() => {
 								<div
 									class="font-['Bodoni_Moda',serif] text-[clamp(5.5rem,17vw,14rem)] font-extrabold leading-[0.82] tracking-[-0.08em] tabular-nums"
 								>
-									{{ formatPercent(primaryTwin.probability) }}
+									{{ formatPercent(primaryTwin.matchScore) }}
 								</div>
 								<p class="mt-4 font-serif text-xs uppercase tracking-[0.2em] text-[#252923]/70">
 									{{ stopReasonLabel }}
@@ -754,17 +756,35 @@ onBeforeUnmount(() => {
 									<div
 										class="flex items-baseline justify-between font-serif text-xs tracking-[0.18em]"
 									>
-										<span>WAHRSCHEINLICHKEIT</span>
+										<span>WORTSCHATZ-ÜBEREINSTIMMUNG</span>
 										<span class="font-semibold tabular-nums">
-											{{ formatPercent(primaryTwin.probability) }}
+											{{ formatPercent(primaryTwin.matchScore) }}
 										</span>
 									</div>
 									<div class="mt-3 h-2 w-full overflow-hidden bg-[#252923]/12">
 										<div
 											class="h-full bg-[#8470ff] transition-[width] duration-150"
-											:style="{ width: `${primaryTwin.probability * 100 * matchProgress}%` }"
+											:style="{ width: `${primaryTwin.matchScore * 100 * matchProgress}%` }"
 										/>
 									</div>
+									<template v-if="leadingRegion">
+										<div
+											class="mt-5 flex items-baseline justify-between font-serif text-xs tracking-[0.18em] text-[#252923]/75"
+										>
+											<span
+												>REGIONALE ZUORDNUNG ({{ leadingRegion.bundesland.toUpperCase() }})</span
+											>
+											<span class="font-semibold tabular-nums">
+												{{ formatPercent(leadingRegion.probability) }}
+											</span>
+										</div>
+										<div class="mt-2.5 h-1.5 w-full overflow-hidden bg-[#252923]/12">
+											<div
+												class="h-full bg-[#252923] transition-[width] duration-150"
+												:style="{ width: `${leadingRegion.probability * 100 * matchProgress}%` }"
+											/>
+										</div>
+									</template>
 								</div>
 
 								<div class="grid grid-cols-2 gap-4">
@@ -992,7 +1012,7 @@ onBeforeUnmount(() => {
 										<span
 											class="font-['Bodoni_Moda',serif] text-2xl font-bold text-[#8470ff] tabular-nums sm:text-3xl"
 										>
-											{{ formatPercent(twin.probability) }}
+											{{ formatPercent(twin.matchScore) }}
 										</span>
 									</div>
 
@@ -1074,7 +1094,7 @@ onBeforeUnmount(() => {
 						<p
 							class="mx-auto mt-5 max-w-lg font-['Cormorant_Garamond',serif] text-xl leading-relaxed text-[#252923]/80 sm:text-2xl"
 						>
-							{{ formatPercent(primaryTwin.probability) }} Übereinstimmung ·
+							{{ formatPercent(primaryTwin.matchScore) }} Übereinstimmung ·
 							{{ primaryTwin.dialectName ?? "Dialekt" }} ·
 							{{ primaryTwin.birthDecade ?? "Korpus-Profil" }}
 						</p>

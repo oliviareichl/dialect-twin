@@ -24,7 +24,7 @@ const emit = defineEmits<{
 }>();
 
 const confidencePercent = computed(() =>
-	Math.min(100, Math.max(0, Math.round(props.progress.entropyReduction * 100))),
+	Math.min(100, Math.max(0, Math.round(props.progress.regionalConfidence * 100))),
 );
 
 const leadingRegion = computed(() => props.progress.topRegions[0] ?? null);

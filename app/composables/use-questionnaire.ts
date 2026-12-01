@@ -25,6 +25,7 @@ export function useDialectQuiz() {
 	const question = ref<QuizQuestionDTO | null>(null);
 	const progress = ref<QuizProgressDTO>({
 		entropyReduction: 0,
+		regionalConfidence: 0,
 		recognizedCount: 0,
 		topRegions: [],
 	});
@@ -75,7 +76,12 @@ export function useDialectQuiz() {
 		lastAnswer.value = null;
 		activeForm.value = null;
 		bundleVersion.value = null;
-		progress.value = { entropyReduction: 0, recognizedCount: 0, topRegions: [] };
+		progress.value = {
+			entropyReduction: 0,
+			regionalConfidence: 0,
+			recognizedCount: 0,
+			topRegions: [],
+		};
 
 		try {
 			const payload: NextQuizRequest = {
