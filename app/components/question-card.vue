@@ -132,7 +132,7 @@ const feedbackNote = computed(() => {
 						</span> -->
 					</div>
 
-					<div
+					<!-- <div
 						v-if="progress.recognizedCount > 0"
 						class="flex flex-wrap items-center gap-2 font-serif text-[10px] tracking-[0.14em] text-[#252923]/75 sm:gap-3 sm:text-xs sm:tracking-[0.16em]"
 					>
@@ -150,7 +150,7 @@ const feedbackNote = computed(() => {
 							</div>
 							<span>{{ confidencePercent }}%</span>
 						</div>
-					</div>
+					</div> -->
 				</div>
 
 				<h2
