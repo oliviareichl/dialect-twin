@@ -1477,7 +1477,7 @@ onBeforeUnmount(() => {
 								@click="emit('restart')"
 							>
 								<span class="flex items-center gap-4">
-									NOCHMAL SPIELEN
+									NOCHMAL STARTEN
 									<span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
 								</span>
 							</button>
