@@ -46,8 +46,8 @@ export async function dhinfraChatCompletion(
 		const payload = (await res.json()) as ChatCompletionPayload;
 		const content = payload.choices?.[0]?.message?.content?.trim();
 		return content && content.length > 0 ? content : null;
-	} catch {
-		console.log("Error");
+	} catch (e) {
+		console.error("Error in LLM", e);
 		return null;
 	}
 }
