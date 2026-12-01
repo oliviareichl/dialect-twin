@@ -185,6 +185,11 @@ export function fnv1a32(text: string): number {
 	return h;
 }
 
+// Function to normalize the word and replace ß with ss
+export function canonicalKey(raw: string | null | undefined): string {
+	return normalizeDialect(raw).replaceAll("ß", "ss");
+}
+
 export function normalizeDialect(raw: string | null | undefined): string {
 	if (!raw) return "";
 	return raw

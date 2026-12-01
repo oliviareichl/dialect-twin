@@ -352,6 +352,7 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 			anonCode: t.anonCode,
 			probability: t.probability,
 			matchScore: t.matchScore,
+			tieGroupSize: t.tieGroupSize,
 			bundesland: t.bundesland,
 			ort: t.ort,
 			plz: t.plz,
@@ -359,6 +360,9 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 			lon: t.lon,
 			dialectName: t.dialectName,
 			birthDecade: t.birthDecade,
+			gender: t.gender,
+			isStudent: t.isStudent,
+			jobDescription: t.jobDescription,
 			answeredCount: t.answeredCount,
 			sharedAnswersCount: t.sharedAnswersCount,
 			comparableAnswersCount: t.comparableAnswersCount,
@@ -432,6 +436,8 @@ export async function findTwin(req: NextQuizRequest): Promise<QuizResponse> {
 			answerComparison,
 		};
 	}
+
+
 
 	const nextQ = formBundle.questions[replay.nextQuestionIdx]!;
 	return {
