@@ -16,22 +16,25 @@ import {
 	matchQuestion,
 	type MatcherData,
 	NA_CODE,
-	normalizeDialect,
 	type SimilarityConfig,
+	canonicalKey,
 } from "./matcher.ts";
 
 export const MAX_STEPS = 10;
 export const MIN_EARLY_STOP_STEPS = 6;
 export const MIN_EARLY_STOP_RECOGNIZED = 3;
 export const LOW_MARGINAL_IG_BITS = 0.02;
+export const LOW_MARGINAL_REG_IG_BITS = 0.01;
 export const TWIN_CONVERGED_TOP_PROB = 0.65;
 export const TWIN_CONVERGED_RATIO = 2.5;
 export const TWIN_CONVERGED_MAX_REG_ENTROPY = 0.65;
 export const REGION_CONVERGED_MIN_STEPS = 7;
 export const REGION_CONVERGED_MAX_ENTROPY = 0.35;
 export const REGION_CONVERGED_MAX_IG = 0.2;
+export const REGION_CONVERGED_MAX_REG_IG = 0.05;
 export const INSUFFICIENT_ENTROPY_REDUCTION = 0.01;
 export const MATCH_SCORE_SIM_FLOOR = 0.5;
+export const KNOWN_REGION_COUNT = 9;
 export const PROB_TOL = 1e-12;
 export const XLOG2_EPS = 1e-15;
 
@@ -48,12 +51,14 @@ export interface StoppingParams {
 	minEarlyStopSteps: number;
 	minEarlyStopRecognized: number;
 	lowMarginalIgBits: number;
+	lowMarginalRegIgBits?: number;
 	twinConvergedTopProb: number;
 	twinConvergedRatio: number;
 	twinConvergedMaxRegEntropy: number;
 	regionConvergedMinSteps: number;
 	regionConvergedMaxEntropy: number;
 	regionConvergedMaxIg: number;
+	regionConvergedMaxRegIg?: number;
 }
 
 export const DEFAULT_STOPPING_PARAMS: StoppingParams = {
@@ -61,12 +66,14 @@ export const DEFAULT_STOPPING_PARAMS: StoppingParams = {
 	minEarlyStopSteps: MIN_EARLY_STOP_STEPS,
 	minEarlyStopRecognized: MIN_EARLY_STOP_RECOGNIZED,
 	lowMarginalIgBits: LOW_MARGINAL_IG_BITS,
+	lowMarginalRegIgBits: LOW_MARGINAL_REG_IG_BITS,
 	twinConvergedTopProb: TWIN_CONVERGED_TOP_PROB,
 	twinConvergedRatio: TWIN_CONVERGED_RATIO,
 	twinConvergedMaxRegEntropy: TWIN_CONVERGED_MAX_REG_ENTROPY,
 	regionConvergedMinSteps: REGION_CONVERGED_MIN_STEPS,
 	regionConvergedMaxEntropy: REGION_CONVERGED_MAX_ENTROPY,
 	regionConvergedMaxIg: REGION_CONVERGED_MAX_IG,
+	regionConvergedMaxRegIg: REGION_CONVERGED_MAX_REG_IG,
 };
 
 export interface SignatureWord {
@@ -100,6 +107,8 @@ export interface BundleQuestion extends MatcherData {
 	};
 }
 
+export type TwinGender = "weiblich" | "männlich" | "divers";
+
 export interface BundleParticipant {
 	anonCode: string;
 	bundesland: string;
@@ -109,6 +118,9 @@ export interface BundleParticipant {
 	lon?: number | null;
 	dialectName: string | null;
 	birthDecade: string | null;
+	gender?: TwinGender | null;
+	isStudent?: boolean | null;
+	jobDescription?: string | null;
 	answeredCount: number;
 	signatureWords: SignatureWord[];
 }
@@ -190,6 +202,7 @@ export interface RankedTwin {
 	anonCode: string;
 	probability: number;
 	matchScore: number;
+	tieGroupSize: number;
 	bundesland: string;
 	ort: string | null;
 	plz: string | null;
@@ -197,6 +210,9 @@ export interface RankedTwin {
 	lon: number | null;
 	dialectName: string | null;
 	birthDecade: string | null;
+	gender: TwinGender | null;
+	isStudent: boolean | null;
+	jobDescription: string | null;
 	answeredCount: number;
 	signatureWords: SignatureWord[];
 	sharedAnswersCount: number;
@@ -396,11 +412,74 @@ export function regionalProbsToRecord(
 	return out;
 }
 
-export function computeRegionalConfidence(probs: ArrayLike<number>): number {
-	const rCount = probs.length;
+export function computeRegionalConfidence(
+	probs: ArrayLike<number>,
+	nKnownRegions = KNOWN_REGION_COUNT,
+): number {
+	const rCount = Math.max(nKnownRegions, probs.length);
 	if (rCount <= 1) return 0;
 	const maxEnt = Math.log2(rCount);
 	return Math.max(0, Math.min(1, 1 - entropyBits(probs) / maxEnt));
+}
+
+export function computeEmpKnownRegionPriors(
+	participants: BundleParticipant[],
+	knownRegions: string[],
+): Record<string, number> {
+	const knownSet = new Set(knownRegions);
+	const counts = new Map<string, number>();
+	for (const r of knownRegions) counts.set(r, 0);
+	let total = 0;
+	for (const p of participants) {
+		if (knownSet.has(p.bundesland)) {
+			counts.set(p.bundesland, (counts.get(p.bundesland) ?? 0) + 1);
+			total++;
+		}
+	}
+	const out: Record<string, number> = {};
+	const denom = total > 0 ? total : knownRegions.length;
+	for (const r of knownRegions) {
+		out[r] = total > 0 ? (counts.get(r) ?? 0) / denom : 1 / denom;
+	}
+	return out;
+}
+
+export function buildTwinPrior(
+	participants: BundleParticipant[],
+	knownRegions: string[] | undefined,
+	regionalPrior: Float64Array | undefined,
+	empKnownPriors: Record<string, number> | undefined,
+): Float64Array {
+	const n = participants.length;
+	const p = new Float64Array(n);
+	if (n === 0) return p;
+	if (!knownRegions || !regionalPrior || regionalPrior.length !== knownRegions.length) {
+		p.fill(1 / n);
+		return p;
+	}
+
+	const emp = empKnownPriors ?? computeEmpKnownRegionPriors(participants, knownRegions);
+	const weightByRegion = new Map<string, number>();
+	for (let r = 0; r < knownRegions.length; r++) {
+		const name = knownRegions[r]!;
+		const empP = emp[name] ?? 0;
+		weightByRegion.set(name, empP > PROB_TOL ? Math.max(regionalPrior[r]! / empP, 1e-6) : 1.0);
+	}
+
+	let total = 0;
+	for (let i = 0; i < n; i++) {
+		const w = weightByRegion.get(participants[i]!.bundesland) ?? 1.0;
+		p[i] = w;
+		total += w;
+	}
+	if (total <= PROB_TOL) {
+		p.fill(1 / n);
+		return p;
+	}
+	for (let i = 0; i < n; i++) {
+		p[i] = p[i]! / total;
+	}
+	return p;
 }
 
 export function updateRegionalPosterior(
@@ -489,17 +568,23 @@ export function computeHierarchicalTwinPosterior(
 	pReg: Float64Array | null,
 	participants: BundleParticipant[],
 	knownRegions: string[] | undefined,
-	empRegionPriors: Record<string, number> | undefined,
+	regionalPrior: Float64Array | undefined,
 	hierBeta: number,
 ): Float64Array {
-	if (!pReg || !knownRegions || !empRegionPriors || hierBeta <= 0) {
+	if (
+		!pReg ||
+		!knownRegions ||
+		!regionalPrior ||
+		regionalPrior.length !== knownRegions.length ||
+		hierBeta <= 0
+	) {
 		return pTwin.slice();
 	}
 	const multByRegion = new Map<string, number>();
 	for (let r = 0; r < knownRegions.length; r++) {
 		const name = knownRegions[r]!;
-		const empP = Math.max(empRegionPriors[name] ?? 0, 1e-6);
-		const lift = Math.max(pReg[r]! / empP, 1e-6);
+		const baseP = Math.max(regionalPrior[r]!, 1e-6);
+		const lift = Math.max(pReg[r]! / baseP, 1e-6);
 		multByRegion.set(name, Math.pow(lift, hierBeta));
 	}
 
@@ -519,6 +604,18 @@ export function computeHierarchicalTwinPosterior(
 		lifted[i] = lifted[i]! / total;
 	}
 	return lifted;
+}
+
+export function countTieGroup(p: Float64Array, idx: number, tol = PROB_TOL): number {
+	if (idx < 0 || idx >= p.length) return 0;
+	const target = p[idx]!;
+	let count = 0;
+	for (let i = 0; i < p.length; i++) {
+		if (Math.abs(p[i]! - target) <= tol) {
+			count++;
+		}
+	}
+	return count;
 }
 
 export function computeLexicalMatchScore(
@@ -545,8 +642,9 @@ export function computeLexicalMatchScore(
 			const twinLabel = qVars[twinVal];
 			if (userLabel && twinLabel) {
 				const sim = blendedSimilarity(
-					normalizeDialect(userLabel),
-					normalizeDialect(twinLabel),
+					// use canonicalKey instead and process the ß to ss
+					canonicalKey(userLabel),
+					canonicalKey(twinLabel),
 					simConfig,
 				);
 				if (sim > simFloor) {
@@ -607,11 +705,14 @@ export function evaluateStopping(
 	maxIg: number,
 	regionalDist: Record<string, number>,
 	params: StoppingParams = DEFAULT_STOPPING_PARAMS,
+	maxRegIg?: number,
+	priorEntropy?: number,
 ): StopDecision {
 	const n = p.length;
-	const maxEnt = n > 1 ? Math.log2(n) : 1;
+	const baseEnt =
+		priorEntropy !== undefined && priorEntropy > PROB_TOL ? priorEntropy : n > 1 ? Math.log2(n) : 1;
 	const hT = entropyBits(p);
-	const entropyReduction = maxEnt > 0 ? Math.max(0, 1 - hT / maxEnt) : 0;
+	const entropyReduction = baseEnt > 0 ? Math.max(0, 1 - hT / baseEnt) : 0;
 	const regionalEntropy = entropyBits(Object.values(regionalDist));
 
 	let topProb = 0;
@@ -626,6 +727,12 @@ export function evaluateStopping(
 		}
 	}
 
+	const lowRegIgBits = params.lowMarginalRegIgBits ?? LOW_MARGINAL_REG_IG_BITS;
+	const regConvMaxRegIg = params.regionConvergedMaxRegIg ?? REGION_CONVERGED_MAX_REG_IG;
+	const regIgLow = maxRegIg === undefined ? true : maxRegIg < lowRegIgBits;
+	const regConvIgOk =
+		maxRegIg !== undefined ? maxRegIg < regConvMaxRegIg : maxIg < params.regionConvergedMaxIg;
+
 	let reason: StopReason | null = null;
 	if (steps >= params.maxSteps) {
 		reason = "max_steps";
@@ -635,7 +742,7 @@ export function evaluateStopping(
 		steps >= params.minEarlyStopSteps &&
 		recognizedCount >= params.minEarlyStopRecognized
 	) {
-		if (maxIg < params.lowMarginalIgBits) {
+		if (maxIg < params.lowMarginalIgBits && regIgLow) {
 			reason = "low_marginal_ig";
 		} else if (
 			topProb >= params.twinConvergedTopProb &&
@@ -646,7 +753,7 @@ export function evaluateStopping(
 		} else if (
 			steps >= params.regionConvergedMinSteps &&
 			regionalEntropy <= params.regionConvergedMaxEntropy &&
-			maxIg < params.regionConvergedMaxIg
+			regConvIgOk
 		) {
 			reason = "region_converged";
 		}
@@ -688,8 +795,6 @@ export function replaySession(
 ): ReplayResult {
 	const n = bundle.participants.length;
 	const nQuestions = bundle.questions.length;
-	let p: Float64Array = new Float64Array(n);
-	p.fill(1 / n);
 
 	const simConfig = bundle.similarityConfig ?? DEFAULT_SIMILARITY_CONFIG;
 	const temperature = bundle.temperature ?? 1.0;
@@ -705,6 +810,16 @@ export function replaySession(
 		bundle.regionalModelPrior.length === knownRegions.length &&
 		bundle.questions.every((q) => Array.isArray(q.regionalProbs)),
 	);
+
+	let p: Float64Array = hasRegNb
+		? buildTwinPrior(
+				bundle.participants,
+				knownRegions,
+				bundle.regionalModelPrior,
+				bundle.empKnownRegionPriors,
+			)
+		: new Float64Array(n).fill(n > 0 ? 1 / n : 0);
+	const priorEntropy = entropyBits(p);
 
 	let pReg: Float64Array | null =
 		hasRegNb && bundle.regionalModelPrior ? bundle.regionalModelPrior.slice() : null;
@@ -796,6 +911,7 @@ export function replaySession(
 	let bestQIdx: number | null = null;
 	let selectedTwinIg = 0;
 	let maxTwinIg = 0;
+	let maxRegIg = 0;
 
 	if (unasked.length > 0) {
 		const twinIgs = new Float64Array(unasked.length);
@@ -809,9 +925,8 @@ export function replaySession(
 			}
 		}
 
-		if (pReg && regWeight > 0) {
-			const regIgs = new Float64Array(unasked.length);
-			let maxRegIg = 0;
+		const regIgs = pReg ? new Float64Array(unasked.length) : null;
+		if (pReg && regIgs) {
 			for (let k = 0; k < unasked.length; k++) {
 				const q = bundle.questions[unasked[k]!]!;
 				const rig = expectedRegionalIG(pReg, q.regionalProbs!, q.C);
@@ -820,6 +935,9 @@ export function replaySession(
 					maxRegIg = rig;
 				}
 			}
+		}
+
+		if (pReg && regIgs && regWeight > 0) {
 			let bestPos = 0;
 			let bestScore = -1;
 			for (let k = 0; k < unasked.length; k++) {
@@ -856,16 +974,37 @@ export function replaySession(
 			? regionalProbsToRecord(bundle.regionalModelPrior, knownRegions)
 			: bundle.regionPriors;
 	const regionalLift = computeRegionalLift(regionalDistribution, regLiftPriors);
-	const regionalConfidence = pReg
-		? computeRegionalConfidence(pReg)
-		: computeRegionalConfidence(Object.values(regionalDistribution));
+
+	let regionalConfidence: number;
+	if (pReg) {
+		regionalConfidence = computeRegionalConfidence(
+			pReg,
+			knownRegions?.length ?? KNOWN_REGION_COUNT,
+		);
+	} else {
+		// Normalize fallback over known Bundesländer only (consistent 9-region scale)
+		const knownProbs: number[] = [];
+		let knownSum = 0;
+		for (const [r, val] of Object.entries(regionalDistribution)) {
+			if (r !== "Unbekannt") {
+				knownProbs.push(val);
+				knownSum += val;
+			}
+		}
+		if (knownSum > PROB_TOL) {
+			for (let i = 0; i < knownProbs.length; i++) {
+				knownProbs[i] = knownProbs[i]! / knownSum;
+			}
+		}
+		regionalConfidence = computeRegionalConfidence(knownProbs, KNOWN_REGION_COUNT);
+	}
 
 	const pRanked = computeHierarchicalTwinPosterior(
 		p,
 		pReg,
 		bundle.participants,
 		knownRegions,
-		bundle.empKnownRegionPriors ?? bundle.regionPriors,
+		bundle.regionalModelPrior,
 		hierBeta,
 	);
 
@@ -877,6 +1016,8 @@ export function replaySession(
 		maxTwinIg,
 		regionalDistribution,
 		stoppingParams,
+		pReg ? maxRegIg : undefined,
+		priorEntropy,
 	);
 
 	const answersSig = sigParts.join("|");
@@ -905,6 +1046,7 @@ export function replaySession(
 			bundle.questions,
 			simConfig,
 		);
+		const tieGroupSize = countTieGroup(pRanked, idx);
 		const hasValidCoords =
 			typeof part.lat === "number" &&
 			typeof part.lon === "number" &&
@@ -920,6 +1062,7 @@ export function replaySession(
 			anonCode: part.anonCode,
 			probability: pRanked[idx]!,
 			matchScore,
+			tieGroupSize,
 			bundesland: part.bundesland,
 			ort: part.ort,
 			plz: part.plz ?? null,
@@ -927,6 +1070,9 @@ export function replaySession(
 			lon: hasValidCoords ? part.lon! : null,
 			dialectName: part.dialectName,
 			birthDecade: part.birthDecade,
+			gender: part.gender ?? null,
+			isStudent: part.isStudent ?? null,
+			jobDescription: part.jobDescription ?? null,
 			answeredCount: part.answeredCount,
 			signatureWords: part.signatureWords,
 			sharedAnswersCount: shared,

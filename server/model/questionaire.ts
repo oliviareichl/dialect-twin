@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-import type { SignatureWord, StopReason } from "../quiz/engine";
+import type { SignatureWord, StopReason, TwinGender } from "../quiz/engine";
 
 export type Question = {
 	type: "question";
@@ -34,7 +34,7 @@ export type Result = {
 	birthyear: number;
 };
 
-export type { SignatureWord, StopReason };
+export type { SignatureWord, StopReason, TwinGender };
 
 export const formIdSchema = v.picklist(["FB1", "FB2"]);
 export type FormId = v.InferOutput<typeof formIdSchema>;
@@ -86,6 +86,7 @@ export interface TwinDTO {
 	anonCode: string;
 	probability: number;
 	matchScore: number;
+	tieGroupSize: number;
 	bundesland: string;
 	ort: string | null;
 	plz: string | null;
@@ -93,6 +94,9 @@ export interface TwinDTO {
 	lon: number | null;
 	dialectName: string | null;
 	birthDecade: string | null;
+	gender: TwinGender | null;
+	isStudent: boolean | null;
+	jobDescription: string | null;
 	answeredCount: number;
 	sharedAnswersCount: number;
 	comparableAnswersCount: number;
